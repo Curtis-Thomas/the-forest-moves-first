@@ -113,7 +113,7 @@ function grow(run: Run) { run.streak++; run.longest = Math.max(run.longest, run.
 const lanes = (run: Run) => [run.lane, Math.round(laneX(run))];
 function pick(run: Run, i: number, hit: boolean, between: boolean, out: Happening[]) {
   const place = placeAt(i);
-  if (!hit) { run.streak = [0, ...STREAKS][Math.max(0, times(run) - 2)]; out.push({ kind: 'missed', row: i, between }); return; } // one step down, not all the way
+  if (!hit) { out.push({ kind: 'missed', row: i, between, count: run.streak }); run.streak = 0; return; } // count: the streak that was lost
   run.hits[place]++;
   run.picked++;
   grow(run);
@@ -143,10 +143,11 @@ function cross(run: Run, row: Row, out: Happening[]) {
       run.freeUntil = run.mercy = i + FREE_STRIPS;
       out.push({ kind: 'jacket', row: i });
     } else {
+      const lost = run.streak;
       run.stumbles++;
-      run.streak = Math.floor(run.streak / 2);
+      run.streak = 0;
       run.mercy = i + 1;
-      out.push({ kind: 'stumble', row: i });
+      out.push({ kind: 'stumble', row: i, count: lost });
     }
   }
   if (row.mushroom.some(Boolean)) { row.taken = good.some(l => row.mushroom[l]); pick(run, i, row.taken, false, out); }

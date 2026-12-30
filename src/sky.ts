@@ -37,7 +37,7 @@ export function makeSky() {
         c = mix(c, mix(uLow, uTop, 0.55) * 0.82, smoothstep(0.002, -0.002, high - back));
         c = mix(c, mix(uLow, uTop, 0.6) * 0.62, smoothstep(0.002, -0.002, high - near));
         c = mix(uLow * 0.92, c, smoothstep(-0.02, 0.03, high));
-        // The sky opens: a himmeli of light, folded eight times like a kaleidoscope. It turns very slowly around the end of the path.
+        // The sky opens: a himmeli of light, folded eight times like a kaleidoscope, with round petals. It turns very slowly around the end of the path.
         if (uOpen > 0.002) {
           vec2 p = vec2(side * 0.95, high - 0.02); float r = length(p), seg = 0.3926991, a = atan(p.y, p.x) + uTime * 0.025;
           a = abs(mod(a, 2.0 * seg) - seg);
@@ -46,12 +46,12 @@ export function makeSky() {
             float f = float(k), turn = 0.55 + f * 0.21 + uTime * 0.012;
             q = abs(q) - vec2(0.44 + 0.07 * sin(uTime * 0.13 + f), 0.2 + 0.05 * cos(uTime * 0.11 + f * 2.0));
             q = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * q * 1.42; size *= 1.42;
-            float straw = min(abs(q.x), abs(dot(q, vec2(0.5, 0.866)))) / size, glow = 0.0032 / (straw + 0.0032);
+            float straw = min(abs(length(q) - 0.42), abs(q.x)) / size, glow = 0.0055 / (straw + 0.0055);
             vec3 hue = 0.5 + 0.5 * cos(6.2832 * (r * 0.9 + f * 0.16 - uTime * 0.035 + vec3(0.02, 0.28, 0.55)));
-            light += glow * glow * mix(hue, vec3(1.0, 0.72, 0.36), 0.3);
+            light += glow * glow * mix(hue, vec3(1.0, 0.70, 0.45), 0.5);
           }
           float seen = smoothstep(uOpen * 1.9, uOpen * 1.9 - 0.45, r) * uOpen;
-          c = mix(c, c * 0.4 + vec3(0.05, 0.01, 0.10), seen) + light * seen * (0.42 + uBeat * 0.1);
+          c = mix(c, c * 0.4 + vec3(0.05, 0.01, 0.10), seen) + light * light * seen * (0.5 + uBeat * 0.1);
         }
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>

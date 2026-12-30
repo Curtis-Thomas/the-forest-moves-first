@@ -13,8 +13,8 @@ One run is the whole game: about five minutes, start to end, and nobody can fail
 
 - Eight scenes, built like an opera: calm, wonder, joy, awe, euphoria, the climax, a cloud, and home again. Each one adds something.
 - The safe way has few mushrooms. The risky way has many. Every mushroom plays the next note of the tune.
-- Moves on the beat and mushrooms build a streak, and a streak makes mushrooms count up to four times.
-- Nobody loses. A stumble only costs a part of the streak. Every run comes home, with one to five stars.
+- Moves on the beat and mushrooms build a streak. The longer the streak, the more mushrooms count, the faster you run, and the more the orchestra plays. One miss, and it is a calm run again.
+- Nobody loses. A stumble only costs the streak. Every run comes home, with one to five stars.
 - The five best baskets are remembered on this device.
 
 | Key | Does |
@@ -22,7 +22,9 @@ One run is the whole game: about five minutes, start to end, and nobody can fail
 | Left and right, or A and D | Change lane |
 | Esc or P | Pause |
 
-On a phone: swipe. The night scenes have glowing trees, northern lights and slowly turning patterns that pulse gently with the beat. "Softer light" on the first page turns them down.
+On a phone: swipe. The music is played live, note by note, by about 170 recordings of real instruments. The whole piece is written down in `src/score.ts`.
+
+The night scenes have glowing trees, northern lights and slowly turning patterns that pulse gently with the beat. "Softer light" on the first page turns them down.
 
 ## What is Finnish about it
 
@@ -56,8 +58,8 @@ Claude, an AI, writes the code and helps with the design and the words. Curtis d
 | What | Source | Licence |
 |---|---|---|
 | Three.js (3D in the browser) | [threejs.org](https://threejs.org) | MIT |
-| Drum, clap, shaker, psaltery, harp | [Versilian Community Sample Library](https://github.com/sgossner/VCSL) | CC0 |
-| Strings, horn, deep drum, cymbal | [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) | CC0 |
+| Drum, clap, shaker, psaltery, frame drum, recorder, tubular bells, hand chimes, ocean drum | [Versilian Community Sample Library](https://github.com/sgossner/VCSL) | CC0 |
+| Strings, solo violin, harp, flute, clarinet, horn, trumpet, trombone, tuba, timpani, glockenspiel, great drum, cymbals, gong | [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) | CC0 |
 | Cranes | [Grus grus on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Grus_grus.ogg) | CC0 |
 | Rain | [Rain (loopable) by Ylmir](https://opengameart.org/content/rain-loopable) | CC0 |
 | Pop, chime, whoosh | [Free Game Sound Effects Sampler by Wood Between Studio](https://woodbetweenstudio.itch.io/free-sampler) | Royalty free, files not to be shared |

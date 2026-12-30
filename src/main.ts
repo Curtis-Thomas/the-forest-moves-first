@@ -1,4 +1,4 @@
-import { CLOUD, PLACES, STARS, STARTS, placeAt } from '../core/balance.ts';
+import { CLOUD, PLACES, STARS, STARTS, STREAKS, placeAt } from '../core/balance.ts';
 import { add, readSave } from '../core/save.ts';
 import { advance, newRun, share, side, stars, times, whole, type Run } from '../core/run.ts';
 import { makeSound, record } from './sound.ts';
@@ -104,7 +104,7 @@ function pause() {
   void sound!.ctx.suspend();
   page('<h1>A short rest</h1><p>The forest waits for you.</p><div class="row"><button id="on" data-first>Run on</button><button id="stop">Back to the kitchen</button></div>');
   $('on').onclick = () => { $('card').hidden = true; to('running'); void sound!.ctx.resume(); };
-  $('stop').onclick = () => { void sound!.ctx.resume(); sound!.mix.rain(0); run = fresh(); kitchen(); };
+  $('stop').onclick = () => { void sound!.ctx.resume(); sound!.mix.quiet(); run = fresh(); kitchen(); };
 }
 /** The last steps to the door. Then warm light, and the kitchen. */
 let arrived = 0;
@@ -114,7 +114,7 @@ function end() {
   arrived = 0;
   run.from = run.lane = 2;
   sound!.mix.end();
-  sound!.mix.rain(0);
+  sound!.mix.quiet();
 }
 function arrive(dt: number) {
   arrived += dt;
@@ -150,18 +150,19 @@ function catchUp() {
   const was = times(run);
   for (const e of advance(run, sound!.at())) {
     const m = sound!.mix;
-    if (e.kind === 'mushroom') { m.pick(e.row, !!e.between); view.pick(run, e.row); float(`+${e.count}`); bump('basket'); }
+    if (e.kind === 'mushroom') { m.pick(e.row, !!e.between, run.lane, times(run)); view.pick(run, e.row); float(`+${e.count}`); bump('basket'); }
+    if ((e.kind === 'missed' || e.kind === 'stumble') && (e.count ?? 0) >= STREAKS[0]) { m.lost(); float('Streak over', true); }
     if (e.kind === 'stumble') { m.stumble(); view.stumble(); }
     if (e.kind === 'jacket') { m.jacket(); say('Jacket inside out!', 'The forest lets go of you', 2200); }
     if (e.kind === 'place') {
       const p = placeAt(e.row), here = run;
-      if (e.row > run.start) view.arrive();
+      if (e.row > run.start) view.arrive(p);
       say(PLACES[p].name, PLACES[p].line, 3200);
       if (PLACES[p].hint) setTimeout(() => { if (state === 'running' && run === here && placeAt(run.at) === p) say('', PLACES[p].hint, 3000); }, 3300);
     }
     if (e.kind === 'home') { hud(); return end(); }
   }
-  if (times(run) > was) say(`x${times(run)}`, 'Mushrooms count more', 900);
+  if (times(run) > was) { sound!.mix.rise(run.crossed); float(`x${times(run)}`, true); bump('times'); }
 }
 function press(what: 'left' | 'right') {
   if (state === 'ready') return void set();
@@ -199,13 +200,13 @@ function frame(t: number) {
   const dt = Math.min(0.1, Math.max(0, (t - last) / 1000));
   last = t;
   if (state === 'running') {
-    sound!.keepUp(times(run));
+    sound!.keepUp(times(run), run.streak);
     catchUp();
     if (state === 'running') sound!.mix.rain(view.rain());
     hud();
   }
   if (state === 'arriving') arrive(dt);
-  view.draw(run, t / 1000, dt, state === 'running' || (state === 'arriving' && arrived < 2.2), save.soft);
+  view.draw(run, t / 1000, dt, state === 'running' || (state === 'arriving' && arrived < 2.2), save.soft, state === 'running' ? sound!.speed() : 1);
   requestAnimationFrame(frame);
 }
 kitchen();

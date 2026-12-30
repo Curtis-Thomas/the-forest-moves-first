@@ -33,4 +33,15 @@ export const HOME_ROW = STARTS[HOME] + PLACES[HOME].strips;
 export const WAKES = STARTS[TAPIO] + 12; // the bar in which the old forest wakes up
 export const LIFTS = STARTS[HIMMELI] + 20; // the music goes up a whole tone here
 export const placeAt = (row: number) => Math.max(0, STARTS.findLastIndex(s => row >= s));
-export const barSeconds = (row: number) => 120 / PLACES[placeAt(row)].bpm;
+/** Places flow into each other. Near a border this tells the two of them, and how far over it is, 0 to 1. */
+const FLOW = 6;
+export function blend(at: number) {
+  const p = placeAt(at), into = at - STARTS[p], left = PLACES[p].strips - into, soft = (t: number) => t * t * (3 - 2 * t);
+  if (p > 0 && into < FLOW) return { from: p - 1, to: p, t: soft(0.5 + into / FLOW / 2) };
+  if (p < PLACES.length - 1 && left < FLOW) return { from: p, to: p + 1, t: soft(0.5 - left / FLOW / 2) };
+  return { from: p, to: p, t: 0 };
+}
+// The more mushrooms in a row, the faster she runs, and the music with her. One miss, and it is a calm run again.
+export const FASTER = 0.2, FULL_SPEED = 60; // how much faster at most, and the streak it takes
+export const pace = (streak: number, row: number) => placeAt(row) >= CLOUD ? 1 : 1 + FASTER * Math.min(1, streak / FULL_SPEED);
+export const barSeconds = (row: number, speed = 1) => { const b = blend(row); return 120 / ((PLACES[b.from].bpm + (PLACES[b.to].bpm - PLACES[b.from].bpm) * b.t) * speed); };

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CALM, CLOUD, HOME, HOME_ROW, LANES, PLACES, STARTS, TAPIO, barSeconds, placeAt } from '../core/balance.ts';
+import { CALM, CLOUD, HOME, HOME_ROW, LANES, PLACES, STARTS, TAPIO, barSeconds, pace, placeAt } from '../core/balance.ts';
 import { play } from '../core/bot.ts';
 import { advance, glide, isFree, newRun, share, side, stars, whole } from '../core/run.ts';
 const perfect = { late: 0, shaky: 0, misread: 0 };
@@ -52,6 +52,18 @@ test('nobody ever loses: standing still comes home too, with a star, and the jac
     assert.ok(placeAt(jackets[0].row) >= TAPIO && isFree(a, jackets[0].row));
     assert.deepEqual(seen.filter(e => e.kind === 'place').map(e => e.row), STARTS);
   }
+});
+test('a miss ends the streak, and tells how long it was', () => {
+  const r = newRun(2);
+  r.streak = 30;
+  const e = advance(r, 40).find(e => e.kind === 'missed' || e.kind === 'stumble')!;
+  assert.ok(e.count! >= 30);
+  assert.ok(r.streak < 30);
+});
+test('a long streak makes the run faster, but never on the cloud', () => {
+  assert.equal(pace(0, 10), 1);
+  assert.ok(pace(30, 10) > 1.05 && pace(500, 10) <= 1.2001);
+  assert.equal(pace(500, STARTS[CLOUD]), 1);
 });
 test('one run takes about five minutes', () => {
   let s = 0;
