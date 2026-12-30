@@ -3,20 +3,49 @@
 A small browser game for [The Map Moves First](https://itch.io/jam/the-map-moves-first), a 3 day game jam
 (30 December 2026 to 2 January 2027). Work on this game started when the jam opened.
 
-Aunt Aino needs mushrooms for supper, but the forest does not like to let people go. Therefore the paths move before you do.
+Supper needs mushrooms, and Aunt Aino has made you tea. The wood is just behind the house. But the forest moves first.
 
-## The plan
+One run is the whole game: about five minutes, start to end, and nobody can fail. **Play it before you read on, it is best as a surprise.**
 
-1. **The forest moves first.** One strip of it slides over, so paths join or break. You can see the next two moves.
-2. **Then you take one step.**
-3. **The rain moves too.** Mushrooms grow where it has rained. Stay just behind the cloud, never under it.
-4. **Once per round, turn your jacket inside out.** The forest stands still for one turn.
+## How it plays
 
-The last rule comes from a Finnish folk tale about people who get lost in a forest they know well.
+**Boom: the forest moves. Clap: you move.** Every strip that moves does so on the same boom, so you can always count on it.
 
-## Status
+- Eight scenes, built like an opera: calm, wonder, joy, awe, euphoria, the climax, a cloud, and home again. Each one adds something.
+- The safe way has few mushrooms. The risky way has many. Every mushroom plays the next note of the tune.
+- Moves on the beat and mushrooms build a streak, and a streak makes mushrooms count up to four times.
+- Nobody loses. A stumble only costs a part of the streak. Every run comes home, with one to five stars.
+- The five best baskets are remembered on this device.
 
-Just started. Nothing to play yet.
+| Key | Does |
+|---|---|
+| Left and right, or A and D | Change lane |
+| Esc or P | Pause |
+
+On a phone: swipe. The night scenes have glowing trees, northern lights and slowly turning patterns that pulse gently with the beat. "Softer light" on the first page turns them down.
+
+## What is Finnish about it
+
+- **Metsanpeitto** (forest cover): in Finnish folklore the forest can hide people, who then walk in circles and no longer know familiar places. Turning your clothes inside out was one way to get free. That is what the jacket does.
+- **Tapio** is the spirit of the forest. The old forest is his.
+- **Revontulet**, the word for the northern lights, is often explained as "fox fires": a fox runs over the fells and its tail throws light into the sky.
+- **Himmeli**: the crystals of the open sky are Finnish straw mobiles, hung over the table at Christmas. The word comes from the Swedish for sky.
+- **Cloudberries** (hilla or lakka) grow on northern bogs. Here they grow on a cloud, because we could not resist.
+- **Aarnivalkea**: the pale flames in Tapio's forest, said to burn over hidden treasure.
+- September is mushroom time, the birches turn gold, cranes fly south, and the nights are dark enough for northern lights again.
+- Chaga from birches was brewed in Finland as a coffee substitute in the war years.
+- The melody uses the five notes D E F sharp G A, like a five string kantele. The instrument you hear is a plucked psaltery, a relative, not a real kantele.
+
+The game takes liberties: nobody can run over a lake, cloudberries are ripe in late summer and not in September, and all this does not happen in five minutes. Or does it?
+
+## Working on it
+
+    npm install
+    npm run dev     # play it
+    npm test        # check the rules
+    npm run sim     # how far do players of different skill get?
+
+`public/pack/` holds three sounds whose licence does not allow sharing the files, so it is not in this repo. Without them the game uses other sounds.
 
 ## Made with AI
 
@@ -24,6 +53,15 @@ Claude, an AI, writes the code and helps with the design and the words. Curtis d
 
 ## Credits
 
-Every outside asset will be listed here with its source and licence.
+| What | Source | Licence |
+|---|---|---|
+| Three.js (3D in the browser) | [threejs.org](https://threejs.org) | MIT |
+| Drum, clap, shaker, psaltery, harp | [Versilian Community Sample Library](https://github.com/sgossner/VCSL) | CC0 |
+| Strings, horn, deep drum, cymbal | [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) | CC0 |
+| Cranes | [Grus grus on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Grus_grus.ogg) | CC0 |
+| Rain | [Rain (loopable) by Ylmir](https://opengameart.org/content/rain-loopable) | CC0 |
+| Pop, chime, whoosh | [Free Game Sound Effects Sampler by Wood Between Studio](https://woodbetweenstudio.itch.io/free-sampler) | Royalty free, files not to be shared |
+
+Every outside asset is listed here before it goes in.
 
 The game shares its world with [Home by Midsummer](https://redrowboat.itch.io/home-by-midsummer).

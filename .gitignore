@@ -6,3 +6,4 @@ dist/
 
 # Sound packs whose licence does not allow sharing the raw files
 /private-audio/
+/public/pack/

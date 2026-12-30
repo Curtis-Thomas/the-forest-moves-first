@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Forest Moves First</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="view" aria-label="A forest path seen from behind the runner"></canvas>
+<div id="wet"></div>
+<div id="hud" hidden>
+  <div class="tar" id="basket"><b id="caps">0</b> <span>mushrooms</span> <b id="times"></b></div>
+  <div class="tar" id="meter" aria-hidden="true"><div id="marks"><i>★</i><i>★</i><i>★</i><i>★</i><i>★</i></div><div id="bar"><b id="fill"></b></div></div>
+</div>
+<div id="say" role="status"><b></b><span></span></div>
+<div id="float"></div>
+<section id="card"><div class="enamel" id="page"></div></section>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
