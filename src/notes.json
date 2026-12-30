@@ -21,5 +21,8 @@
   "violin": [["violin-B3.mp3",246.51],["violin-D4.mp3",293.66],["violin-Fs4.mp3",369.99],["violin-A4.mp3",438.48],["violin-C5.mp3",524.16],["violin-E5.mp3",659.26],["violin-G5.mp3",785.35],["violin-B5.mp3",991.2],["violin-D6.mp3",1178.74]],
   "timp": [["timp-Fs2.mp3",92.5],["timp-B2.mp3",123.47],["timp-D3.mp3",146.83]],
   "timproll": [["timproll-B2.mp3",123.47],["timproll-D3.mp3",146.83]],
-  "kantele": [["kantele-C5.wav",523.3],["kantele-D5.wav",587.6],["kantele-E5.wav",660],["kantele-Fs5.wav",738],["kantele-Gs5.wav",831],["kantele-As5.wav",930.5],["kantele-C6.wav",1047.5],["kantele-D6.wav",1164.2]]
+  "kantele": [["kantele-C5.wav",523.3],["kantele-D5.wav",587.6],["kantele-E5.wav",660],["kantele-Fs5.wav",738],["kantele-Gs5.wav",831],["kantele-As5.wav",930.5],["kantele-C6.wav",1047.5],["kantele-D6.wav",1164.2]],
+  "choir-ah": [["choir-ah-D3.mp3",146.83],["choir-ah-A3.mp3",220],["choir-ah-D4.mp3",293.66],["choir-ah-Fs4.mp3",369.99],["choir-ah-A4.mp3",440],["choir-ah-D5.mp3",587.33],["choir-ah-A5.mp3",880]],
+  "choir-oo": [["choir-oo-D3.mp3",146.83],["choir-oo-A3.mp3",220],["choir-oo-D4.mp3",293.66],["choir-oo-Fs4.mp3",369.99],["choir-oo-A4.mp3",440],["choir-oo-D5.mp3",587.33],["choir-oo-A5.mp3",880]],
+  "deep": [["deep-D1.mp3",36.71],["deep-A1.mp3",55]]
 }

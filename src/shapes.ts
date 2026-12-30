@@ -34,7 +34,7 @@ function soft(g: THREE.BufferGeometry, color: (x: number, y: number, z: number) 
 }
 const mix = (a: string, b: string, t: number) => new THREE.Color(a).lerp(new THREE.Color(b), Math.max(0, Math.min(1, t)));
 function crown(r: number, x: number, y: number, z: number, flat: number, low: string, high: string) {
-  const g = new THREE.IcosahedronGeometry(r, 4), p = g.attributes.position, v = new THREE.Vector3();
+  const g = new THREE.IcosahedronGeometry(r, 3), p = g.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
     const q = 6 / r, bump = 1 + 0.045 * (Math.sin(v.x * q + y * 9) * Math.sin(v.y * q + x * 5) + Math.sin(v.z * q + x * 7));
@@ -52,11 +52,11 @@ function spruce(low: string, high: string, edge: string, trunk: string, lights: 
     line.push(new THREE.Vector2(r * 0.8, y + 0.02), new THREE.Vector2(r, y), new THREE.Vector2(r * 0.985, y + 0.07));
     for (const t of [0.35, 0.7, 1]) line.push(new THREE.Vector2(r + (inner - r) * t ** 0.8, y + (top - y) * (0.1 + 0.9 * t)));
   });
-  const g = new THREE.LatheGeometry(line, 28), p = g.attributes.position;
+  const g = new THREE.LatheGeometry(line, 21), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), y = p.getY(i), a = Math.atan2(z, x), w = 1 + 0.075 * Math.sin(a * 7 + y * 5); p.setXYZ(i, x * w, y - 0.05 * Math.sin(a * 7 + y * 5) * Math.hypot(x, z), z * w); }
   const body = soft(g, (x, y, z) => { const r = Math.hypot(x, z), out = Math.max(...tiers.map(([tr, ty]) => (Math.abs(y - ty) < 0.13 ? r / tr : 0))); return mix(low, high, (y - 0.3) / 2).lerp(new THREE.Color(edge), Math.max(0, out - 0.72) * 2.6); });
   // Small lights on the tips of the boughs, like lichen that glows
-  const dots = lights.length ? tiers.flatMap(([r, y], k) => Array.from({ length: 6 - k }, (_, j) => { const a = j * 2.4 + k * 1.7; return soft(new THREE.IcosahedronGeometry(0.035, 1).translate(Math.cos(a) * r * 1.02, y + 0.02, Math.sin(a) * r * 1.02), () => new THREE.Color(lights[(j + k) % lights.length])); })) : [];
+  const dots = lights.length ? tiers.flatMap(([r, y], k) => Array.from({ length: 6 - k }, (_, j) => { const a = j * 2.4 + k * 1.7; return soft(new THREE.OctahedronGeometry(0.04).translate(Math.cos(a) * r * 1.02, y + 0.02, Math.sin(a) * r * 1.02), () => new THREE.Color(lights[(j + k) % lights.length])); })) : [];
   return mergeGeometries([post(0.1, 0.13, 0.42, 0.4, trunk), body, ...dots])!;
 }
 const mark = (y: number, turn: number) => soft(new THREE.TorusGeometry(0.118, 0.022, 5, 8, 1.5).rotateX(Math.PI / 2).rotateY(turn).translate(0, y, 0), () => new THREE.Color('#3a332c'));
@@ -87,15 +87,6 @@ export const REEDS = shape(...[[0, 0, 1], [0.16, 0.1, 0.8], [-0.14, 0.08, 0.9], 
 export const FLAME = shape([cone(0.16, 0.7, 0.42, 6), '#8fd8ff'], [cone(0.08, 0.4, 0.3, 5), '#e8fbff']);
 export const BIRD = shape([new THREE.BufferGeometry().setFromPoints([[0, 0, -0.5], [0.12, 0, 0.5], [-0.12, 0, 0.5]].map(p => new THREE.Vector3(...p))), '#2c2438'],
   ...[-1, 1].map((s): Piece => [new THREE.BufferGeometry().setFromPoints([[0, 0, -0.15], [s * 1.2, 0.35, 0.1], [0, 0, 0.2]].map(p => new THREE.Vector3(...p))), '#2c2438']));
-// The red ochre house with white corners. The windows and the door glow for whoever comes home.
-export const HOUSE = shape([box(6, 3.2, 4, 0, 1.6, 0), '#9c2f22'], [new THREE.CylinderGeometry(0.02, 4.6, 2.4, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 0.8).translate(0, 4.4, 0), '#4a4048'], [box(0.6, 1.4, 0.6, 1.5, 5, 0), '#8a7468'],
-  ...[-2.95, 2.95].map((x): Piece => [box(0.22, 3.2, 0.1, x, 1.6, 2.03), '#f4eee4']), ...[[1.4, 2.3, 0, 1.15], [1.3, 1.3, -1.9, 1.8], [1.3, 1.3, 1.9, 1.8]].map(([w, h, x, y]): Piece => [box(w, h, 0.08, x, y, 2.02), '#f4eee4']));
-export const WINDOWS = shape([box(1.1, 2.05, 0.1, 0, 1.05, 2.05), '#ffc766'], [box(1, 1, 0.1, -1.9, 1.8, 2.05), '#ffd68a'], [box(1, 1, 0.1, 1.9, 1.8, 2.05), '#ffd68a']);
-/** Tulikettu, the fox whose tail makes the northern lights. It runs towards minus z. */
-export const FOX = mergeGeometries([crown(0.42, 0, 0, 0, 1, '#c94f1e', '#ff9550').scale(0.8, 0.82, 1.75).translate(0, 0.86, 0), crown(0.3, 0, 1.18, -0.78, 0.95, '#d9601f', '#ffa562'),
-  soft(new THREE.ConeGeometry(0.15, 0.4, 12, 2).rotateX(-Math.PI / 2).translate(0, 1.1, -1.12), (_, y) => mix('#fff0dc', '#ff9550', (y - 1) * 5)), crown(0.05, 0, 1.12, -1.33, 1, '#2a1814', '#2a1814'),
-  ...[-0.16, 0.16].map(x => soft(new THREE.ConeGeometry(0.11, 0.34, 10).translate(x, 1.5, -0.72), (_, y) => mix('#e2702f', '#3a1c14', (y - 1.42) * 5))), crown(0.2, 0, 0.78, -0.62, 1.1, '#ffe9d0', '#ffd9b0')])!;
-export const FOX_TAIL = mergeGeometries([crown(0.34, 0, 0, 0, 1, '#1f9a80', '#6fe8c4').scale(0.85, 0.85, 2.3).translate(0, 0, 0.75), crown(0.2, 0, 0, 0, 1, '#a8ffe0', '#f4fffa').scale(1, 1, 1.7).translate(0, 0, 1.5)])!;
 export const GRASS = mergeGeometries(Array.from({ length: 7 }, (_, k) => { const a = k * 0.9, h = 0.3 + (k % 3) * 0.11; return soft(new THREE.ConeGeometry(0.03, h, 4, 2).translate(0, h / 2, 0).rotateZ(Math.sin(a) * 0.35).rotateX(Math.cos(a) * 0.35).translate(Math.sin(a) * 0.12, 0, Math.cos(a) * 0.12), (_x, y) => mix('#6a6a6a', '#ffffff', y * 2.6)); }))!;
 /** Only the straws, without a filling. */
 const straws = (g: THREE.BufferGeometry, thick: number, color: string) => {
@@ -109,9 +100,3 @@ const straws = (g: THREE.BufferGeometry, thick: number, color: string) => {
 /** Himmeli: the old Finnish mobile of straw, a large crystal with small ones hanging from its corners. */
 export const HIMMELI_SHAPE = mergeGeometries([straws(new THREE.OctahedronGeometry(1).scale(0.8, 1.25, 0.8), 0.05, '#ffffff'), straws(new THREE.OctahedronGeometry(0.4).scale(0.8, 1.25, 0.8), 0.035, '#ffffff'),
   ...[[0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]].map(([x, z]) => straws(new THREE.OctahedronGeometry(0.28).scale(0.8, 1.25, 0.8).translate(x, -0.42, z), 0.03, '#ffffff'))])!;
-/** A cloud is round and soft, so this one keeps its smooth sides. */
-export const PUFF = mergeGeometries(([[1, 0, 0, 0, '#fff2f6'], [0.7, 0.85, -0.1, 0.25, '#ffe6ef'], [0.75, -0.85, -0.05, -0.1, '#fff6f0'], [0.6, 0.3, 0.3, -0.3, '#ffffff']] as const).map(([r, x, y, z, c]) => {
-  const s = new THREE.SphereGeometry(r, 20, 14).scale(1, 0.62, 1).translate(x, y, z);
-  s.deleteAttribute('uv');
-  return paint(s, new THREE.Color(c));
-}))!;

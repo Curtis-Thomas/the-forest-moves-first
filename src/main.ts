@@ -1,7 +1,7 @@
-import { CLOUD, PLACES, STARS, STARTS, STREAKS, placeAt } from '../core/balance.ts';
+import { CLOUD, HIMMELI, PLACES, STARS, STARTS, STREAKS, placeAt } from '../core/balance.ts';
 import { add, readSave } from '../core/save.ts';
 import { advance, newRun, share, side, stars, times, whole, type Run } from '../core/run.ts';
-import { makeSound, record } from './sound.ts';
+import { bake, makeSound, record } from './sound.ts';
 import { makeView } from './view.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -58,13 +58,13 @@ function kitchen() {
   quiet();
   page(`<h1>The Forest Moves First</h1><p>Supper needs mushrooms. The wood is just behind the house.</p>${list()}
     <div class="row"><button id="go" data-first>Go out</button>${SETTINGS()}</div>
-    <p class="small">About five minutes, best with headphones. Later there are glowing lights and slowly turning patterns. "Softer light" turns them down.</p>`);
+    <p class="small">About four minutes, best with headphones. Later there are glowing lights, moving patterns, and one moment of darkness that ends in a burst of light. "Softer light" turns them down.</p>`);
   settings();
 }
 
 type Words = [string, string][];
 const BEFORE: Words = [['Aino', 'Supper needs mushrooms. Drink your tea before you go, the evenings are cold now.'], ['You', 'What is in it?'], ['Aino', 'Chaga, from the birch behind the sauna. And something of my own.']];
-const AFTER: Words = [['Aino', 'Back already? The potatoes are not even done.'], ['You', 'I was gone all night. The sky opened. There was a fox.'], ['Aino', 'You were gone for five minutes.'], ['', 'Over the table hangs the himmeli from last Christmas. Nobody has touched it. It is turning, very slowly.']];
+const AFTER: Words = [['Aino', 'Back already? The potatoes are not even done.'], ['You', 'I was gone all night. The sky opened. There was a fox.'], ['Aino', 'You were gone for four minutes.'], ['', 'Over the table hangs the himmeli from last Christmas. Nobody has touched it. It is turning, very slowly.']];
 function talk(words: Words, last: string, then: () => void, n = 0) {
   if (n >= words.length) return then();
   to('story');
@@ -104,7 +104,7 @@ function pause() {
   void sound!.ctx.suspend();
   page('<h1>A short rest</h1><p>The forest waits for you.</p><div class="row"><button id="on" data-first>Run on</button><button id="stop">Back to the kitchen</button></div>');
   $('on').onclick = () => { $('card').hidden = true; to('running'); void sound!.ctx.resume(); };
-  $('stop').onclick = () => { void sound!.ctx.resume(); sound!.mix.quiet(); run = fresh(); kitchen(); };
+  $('stop').onclick = () => { void sound!.ctx.resume(); sound!.mix.quiet(); sound!.mix.stop(); run = fresh(); kitchen(); };
 }
 /** The last steps to the door. Then warm light, and the kitchen. */
 let arrived = 0;
@@ -139,7 +139,8 @@ function hud() {
   $('caps').textContent = String(Math.round(run.basket));
   $('times').textContent = times(run) > 1 ? `x${times(run)}` : '';
   const part = whole(run);
-  $('hud').classList.toggle('away', placeAt(run.at) === CLOUD);
+  $('hud').classList.toggle('away', placeAt(run.at) === CLOUD || placeAt(run.at) === HIMMELI);
+  $('times').classList.toggle('shaky', run.missed > 0); // one more miss and it is gone
   $('fill').style.width = `${part * 100}%`;
   $('marks').querySelectorAll('i').forEach((s, k) => s.classList.toggle('lit', part >= STARS[k]));
 }
@@ -150,19 +151,18 @@ function catchUp() {
   const was = times(run);
   for (const e of advance(run, sound!.at())) {
     const m = sound!.mix;
-    if (e.kind === 'mushroom') { m.pick(e.row, !!e.between, run.lane, times(run)); view.pick(run, e.row); float(`+${e.count}`); bump('basket'); }
+    if (e.kind === 'mushroom') { m.pick(e.row, !!e.between, run.lane, times(run)); view.pick(run, e.row); if (placeAt(e.row) !== HIMMELI) float(`+${e.count}`); bump('basket'); } // nothing in front of the open sky
     if ((e.kind === 'missed' || e.kind === 'stumble') && (e.count ?? 0) >= STREAKS[0]) { m.lost(); float('Streak over', true); }
     if (e.kind === 'stumble') { m.stumble(); view.stumble(); }
     if (e.kind === 'jacket') { m.jacket(); say('Jacket inside out!', 'The forest lets go of you', 2200); }
     if (e.kind === 'place') {
       const p = placeAt(e.row), here = run;
-      if (e.row > run.start) view.arrive(p);
-      say(PLACES[p].name, PLACES[p].line, 3200);
+      if (p !== HIMMELI) say(PLACES[p].name, PLACES[p].line, 3200);
       if (PLACES[p].hint) setTimeout(() => { if (state === 'running' && run === here && placeAt(run.at) === p) say('', PLACES[p].hint, 3000); }, 3300);
     }
     if (e.kind === 'home') { hud(); return end(); }
   }
-  if (times(run) > was) { sound!.mix.rise(run.crossed); float(`x${times(run)}`, true); bump('times'); }
+  if (times(run) > was) { sound!.mix.rise(run.crossed); if (placeAt(run.at) !== HIMMELI) float(`x${times(run)}`, true); bump('times'); }
 }
 function press(what: 'left' | 'right') {
   if (state === 'ready') return void set();
@@ -200,15 +200,16 @@ function frame(t: number) {
   const dt = Math.min(0.1, Math.max(0, (t - last) / 1000));
   last = t;
   if (state === 'running') {
-    sound!.keepUp(times(run), run.streak);
+    sound!.keepUp(times(run));
     catchUp();
     if (state === 'running') sound!.mix.rain(view.rain());
     hud();
   }
   if (state === 'arriving') arrive(dt);
-  view.draw(run, t / 1000, dt, state === 'running' || (state === 'arriving' && arrived < 2.2), save.soft, state === 'running' ? sound!.speed() : 1);
+  const dark = view.draw(run, t / 1000, dt, state === 'running' || (state === 'arriving' && arrived < 2.2), save.soft);
+  $('dark').style.opacity = String(state === 'running' || state === 'paused' ? dark : 0);
   requestAnimationFrame(frame);
 }
 kitchen();
 requestAnimationFrame(frame);
-if (import.meta.env.DEV) Object.assign(window, { peek: () => ({ run, state, save, sound }), press, record }); // for the test in a real browser
+if (import.meta.env.DEV) Object.assign(window, { peek: () => ({ run, state, save, sound }), press, record, bake }); // for the test in a real browser

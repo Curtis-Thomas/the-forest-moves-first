@@ -5,7 +5,7 @@ A small browser game for [The Map Moves First](https://itch.io/jam/the-map-moves
 
 Supper needs mushrooms, and Aunt Aino has made you tea. The wood is just behind the house. But the forest moves first.
 
-One run is the whole game: about five minutes, start to end, and nobody can fail. **Play it before you read on, it is best as a surprise.**
+One run is the whole game: about four minutes, start to end, and nobody can fail. **Play it before you read on, it is best as a surprise.**
 
 ## How it plays
 
@@ -13,8 +13,9 @@ One run is the whole game: about five minutes, start to end, and nobody can fail
 
 - Eight scenes, built like an opera: calm, wonder, joy, awe, euphoria, the climax, a cloud, and home again. Each one adds something.
 - The safe way has few mushrooms. The risky way has many. Every mushroom plays the next note of the tune.
-- Moves on the beat and mushrooms build a streak. The longer the streak, the more mushrooms count, the faster you run, and the more the orchestra plays. One miss, and it is a calm run again.
-- Nobody loses. A stumble only costs the streak. Every run comes home, with one to five stars.
+- Moves on the beat and mushrooms build a streak. The longer the streak, the more mushrooms count and the more the orchestra plays. One miss is forgiven. Two in a row end the streak.
+- The tempo grows by itself, the same for everybody, up to the climax. There the forest opens: nothing to avoid, only a sky to look at.
+- Nobody loses. Every run comes home, with one to five stars.
 - The five best baskets are remembered on this device.
 
 | Key | Does |
@@ -22,23 +23,24 @@ One run is the whole game: about five minutes, start to end, and nobody can fail
 | Left and right, or A and D | Change lane |
 | Esc or P | Pause |
 
-On a phone: swipe. The music is played live, note by note, by about 170 recordings of real instruments. The whole piece is written down in `src/score.ts`.
+On a phone: swipe. The orchestra is one finished track, made from about 170 recordings of real instruments, plus a small choir and a deep bass that were made for this game with `scripts/voices.mjs`. The mushrooms and the extra instruments for a long streak are played live on top. After a change in the music the track has to be made again, see `scripts/bake.md`. The whole piece is written down in `src/score.ts`.
 
-The night scenes have glowing trees, northern lights and slowly turning patterns that pulse gently with the beat. "Softer light" on the first page turns them down.
+The night scenes have glowing trees, a fox of light and northern lights. Near the end the screen goes black for about five seconds, and then the sky bursts into strong, moving patterns of colour. "Softer light" on the first page turns them down.
 
 ## What is Finnish about it
 
 - **Metsanpeitto** (forest cover): in Finnish folklore the forest can hide people, who then walk in circles and no longer know familiar places. Turning your clothes inside out was one way to get free. That is what the jacket does.
 - **Tapio** is the spirit of the forest. The old forest is his.
 - **Revontulet**, the word for the northern lights, is often explained as "fox fires": a fox runs over the fells and its tail throws light into the sky.
-- **Himmeli**: the crystals of the open sky are Finnish straw mobiles, hung over the table at Christmas. The word comes from the Swedish for sky.
+- **Himmeli**: the crystals over the clouds are Finnish straw mobiles, hung over the table at Christmas. The word comes from the Swedish for sky.
+- The house at the end is a red ochre cottage, as they stand all over Finland, with a porch and a *riukuaita*, the old slanted pole fence.
 - **Cloudberries** (hilla or lakka) grow on northern bogs. Here they grow on a cloud, because we could not resist.
 - **Aarnivalkea**: the pale flames in Tapio's forest, said to burn over hidden treasure.
 - September is mushroom time, the birches turn gold, cranes fly south, and the nights are dark enough for northern lights again.
 - Chaga from birches was brewed in Finland as a coffee substitute in the war years.
 - The melody uses the five notes D E F sharp G A, like a five string kantele. The instrument you hear is a plucked psaltery, a relative, not a real kantele.
 
-The game takes liberties: nobody can run over a lake, cloudberries are ripe in late summer and not in September, and all this does not happen in five minutes. Or does it?
+The game takes liberties: nobody can run over a lake, cloudberries are ripe in late summer and not in September, and all this does not happen in four minutes. Or does it?
 
 ## Working on it
 
@@ -58,7 +60,7 @@ Claude, an AI, writes the code and helps with the design and the words. Curtis d
 | What | Source | Licence |
 |---|---|---|
 | Three.js (3D in the browser) | [threejs.org](https://threejs.org) | MIT |
-| Drum, clap, shaker, psaltery, frame drum, recorder, tubular bells, hand chimes, ocean drum | [Versilian Community Sample Library](https://github.com/sgossner/VCSL) | CC0 |
+| Drum, clap, shaker, psaltery, frame drum, recorder, tubular bells, hand chimes | [Versilian Community Sample Library](https://github.com/sgossner/VCSL) | CC0 |
 | Strings, solo violin, harp, flute, clarinet, horn, trumpet, trombone, tuba, timpani, glockenspiel, great drum, cymbals, gong | [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) | CC0 |
 | Cranes | [Grus grus on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Grus_grus.ogg) | CC0 |
 | Rain | [Rain (loopable) by Ylmir](https://opengameart.org/content/rain-loopable) | CC0 |

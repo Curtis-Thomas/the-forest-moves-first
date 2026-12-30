@@ -1,5 +1,5 @@
 import {
-  BETWEEN, CALM, CLAP, CROSS, FREE_STRIPS, HOME_ROW, LANES, MOVE_BARS, ON_CLAP, PERFECT, PLACES, SLIDE, STARS, STARTS, STREAKS, TAPIO, placeAt,
+  BETWEEN, BURST, CALM, CLAP, CROSS, FREE_STRIPS, HIMMELI, HOME_ROW, LANES, MISSES, MOVE_BARS, ON_CLAP, PERFECT, PLACES, SKY, SKY_MUSHROOMS, SLIDE, STARS, SPRUCE, STARTS, STREAKS, TAPIO, placeAt,
 } from './balance.ts';
 
 // Rules only. Every moving strip moves on every boom, all of them together. Strip i lands for the last time on boom i,
@@ -14,7 +14,7 @@ export type Happening = { kind: 'mushroom' | 'missed' | 'stumble' | 'place' | 'h
 export type Run = {
   rows: (i: number) => Row; start: number;
   at: number; crossed: number; lane: number; from: number; movedAt: number;
-  jacket: boolean; stumbles: number; basket: number; picked: number; streak: number; longest: number;
+  jacket: boolean; stumbles: number; basket: number; picked: number; streak: number; longest: number; missed: number; // missed: how many in a row, just now
   needed: number; onClap: number; paid: number; reached: number; // reached: the last row whose mushroom in between is behind her
   hits: number[]; totals: number[]; // mushrooms by place
   mercy: number; freeUntil: number; over: boolean;
@@ -41,13 +41,22 @@ function rowMaker(seed: number) {
       made.push(row);
       // Every place starts in the middle, so a run can start at any of them.
       if (inside < CALM || n >= HOME_ROW - CALM) { row.open.fill(true); continue; }
+      if (n >= SKY - 3 && here !== HIMMELI && n < SKY) { row.open.fill(true); row.safe = row.risky = MIDDLE; continue; } // the forest falls back before the dark
       const step = (from: number, by: number) => { const d = r() < 0.5 ? by : -by, to = from + d; return to < 0 || to >= LANES ? from - d : to; };
       row.safe = r() < 0.4 ? step(last.safe, 1) : last.safe;
       row.risky = clamp(r() < p.reach2 ? step(last.risky, 2) : r() < 0.7 ? step(last.risky, 1) : last.risky, 0, LANES - 1);
       row.open[row.safe] = row.open[row.risky] = true;
       for (let k = p.extra; k > 0; k--) if (r() < k) row.open[Math.floor(r() * LANES)] = true;
-      if (r() < p.moving) row.motion = r() < p.swing ? 'swing' : 'step';
+      if (r() < p.moving || (here === SPRUCE && inside < CALM + 4)) row.motion = r() < p.swing ? 'swing' : 'step';
       if (p.floating) { row.open.fill(true); row.safe = row.risky; }
+      if (here === HIMMELI) { // one line down the middle, and nothing in the way
+        row.open.fill(true);
+        row.safe = row.risky = MIDDLE;
+        const [first, second] = SKY_MUSHROOMS[n - BURST] ?? [0, 0];
+        row.mushroom[MIDDLE] = !!second;
+        if (first) row.between = MIDDLE;
+        continue;
+      }
       if (r() < 0.8) row.mushroom[row.risky] = true;
       if (inside > CALM && r() < p.between) {
         // On the way from one strip to the next: never more than one lane from where she was.
@@ -63,7 +72,7 @@ export const newRun = (seed: number, place = 0): Run => {
   const start = STARTS[place];
   return {
     rows: rowMaker(seed), start, at: start - 1, crossed: start, lane: MIDDLE, from: MIDDLE, movedAt: -99,
-    jacket: false, stumbles: 0, basket: 0, picked: 0, streak: 0, longest: 0, needed: 0, onClap: 0, paid: -1, reached: start - 1, hits: PLACES.map(() => 0), totals: PLACES.map(() => 0), mercy: -1, freeUntil: -1, over: false,
+    jacket: false, stumbles: 0, basket: 0, picked: 0, streak: 0, longest: 0, missed: 0, needed: 0, onClap: 0, paid: -1, reached: start - 1, hits: PLACES.map(() => 0), totals: PLACES.map(() => 0), mercy: -1, freeUntil: -1, over: false,
   };
 };
 
@@ -108,12 +117,20 @@ export function side(run: Run, d: 1 | -1): Timing | null {
   grow(run);
   return off <= PERFECT ? 'perfect' : 'good';
 }
+/** One miss is forgiven, two in a row end the streak. Tells how long the streak was if it ended, else 0. */
+function miss(run: Run) {
+  if (++run.missed < MISSES) return 0;
+  const lost = run.streak;
+  run.streak = 0;
+  return lost;
+}
 function grow(run: Run) { run.streak++; run.longest = Math.max(run.longest, run.streak); }
 /** The lane somebody is leaving counts as well as the one they are going to: kind to the player. */
 const lanes = (run: Run) => [run.lane, Math.round(laneX(run))];
-function pick(run: Run, i: number, hit: boolean, between: boolean, out: Happening[]) {
+function pick(run: Run, i: number, hit: boolean, between: boolean, out: Happening[], counted = false) { // counted: she stumbled here, and that was the miss
   const place = placeAt(i);
-  if (!hit) { out.push({ kind: 'missed', row: i, between, count: run.streak }); run.streak = 0; return; } // count: the streak that was lost
+  if (!hit) { if (!counted) out.push({ kind: 'missed', row: i, between, count: miss(run) }); return; }
+  run.missed = 0;
   run.hits[place]++;
   run.picked++;
   grow(run);
@@ -137,20 +154,20 @@ export const stars = (part: number) => Math.max(1, STARS.filter(s => part >= s).
 
 function cross(run: Run, row: Row, out: Happening[]) {
   const i = row.i, good = lanes(run).filter(l => isFree(run, i) || row.open[l]);
+  let stumbled = false;
   if (!good.length && run.mercy < i) {
     if (!run.jacket && placeAt(i) >= TAPIO) { // once in every run, when the forest has her in its cover
       run.jacket = true;
       run.freeUntil = run.mercy = i + FREE_STRIPS;
       out.push({ kind: 'jacket', row: i });
     } else {
-      const lost = run.streak;
+      stumbled = true;
       run.stumbles++;
-      run.streak = 0;
       run.mercy = i + 1;
-      out.push({ kind: 'stumble', row: i, count: lost });
+      out.push({ kind: 'stumble', row: i, count: miss(run) });
     }
   }
-  if (row.mushroom.some(Boolean)) { row.taken = good.some(l => row.mushroom[l]); pick(run, i, row.taken, false, out); }
+  if (row.mushroom.some(Boolean)) { row.taken = good.some(l => row.mushroom[l]); pick(run, i, row.taken, false, out, stumbled); }
   if (i >= HOME_ROW) { run.over = true; out.push({ kind: 'home', row: i }); return; }
   if (STARTS.includes(i)) out.push({ kind: 'place', row: i });
 }
@@ -170,6 +187,8 @@ export function advance(run: Run, to: number) {
     run.at = Math.max(run.at, i + CROSS);
     cross(run, row, out);
     run.crossed++;
+    // Under the open sky the path draws her to the middle, one lane at a time.
+    if (run.lane !== MIDDLE && placeAt(run.crossed) === HIMMELI) { run.from = laneX(run); run.lane += Math.sign(MIDDLE - run.lane); run.movedAt = run.at; }
   }
   if (!run.over) run.at = Math.max(run.at, to);
   return out;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CALM, CLOUD, HOME, HOME_ROW, LANES, PLACES, STARTS, TAPIO, barSeconds, pace, placeAt } from '../core/balance.ts';
+import { BURST, CALM, CLOUD, HOME, HOME_ROW, LANES, LIFTS, PLACES, SKY, STARTS, TAPIO, HIMMELI, barSeconds, bpm, placeAt } from '../core/balance.ts';
 import { play } from '../core/bot.ts';
 import { advance, glide, isFree, newRun, share, side, stars, whole } from '../core/run.ts';
 const perfect = { late: 0, shaky: 0, misread: 0 };
@@ -53,22 +53,58 @@ test('nobody ever loses: standing still comes home too, with a star, and the jac
     assert.deepEqual(seen.filter(e => e.kind === 'place').map(e => e.row), STARTS);
   }
 });
-test('a miss ends the streak, and tells how long it was', () => {
-  const r = newRun(2);
-  r.streak = 30;
-  const e = advance(r, 40).find(e => e.kind === 'missed' || e.kind === 'stumble')!;
-  assert.ok(e.count! >= 30);
-  assert.ok(r.streak < 30);
+test('one miss is forgiven, two in a row end the streak, and a mushroom in between makes it good again', () => {
+  for (let seed = 1; seed <= 100; seed++) {
+    const r = newRun(seed);
+    let misses = 0, broke = 0;
+    r.streak = 30;
+    while (!r.over) for (const e of advance(r, r.at + 0.25)) {
+      if (e.kind === 'mushroom') misses = 0;
+      if (e.kind !== 'missed' && e.kind !== 'stumble') continue;
+      misses++;
+      if (misses === 1) assert.equal(e.count, 0, 'a single miss cost the streak');
+      if (misses === 2) { broke++; assert.equal(r.streak, 0); }
+    }
+    assert.ok(broke > 0);
+  }
 });
-test('a long streak makes the run faster, but never on the cloud', () => {
-  assert.equal(pace(0, 10), 1);
-  assert.ok(pace(30, 10) > 1.05 && pace(500, 10) <= 1.2001);
-  assert.equal(pace(500, STARTS[CLOUD]), 1);
+test('the climax: no trees, nothing moves, mushrooms only down the middle, and everybody gets them', () => {
+  for (let seed = 1; seed <= 50; seed++) {
+    const r = newRun(seed);
+    let many = 0;
+    for (let i = SKY - 3; i < STARTS[CLOUD]; i++) {
+      const row = r.rows(i);
+      assert.ok(row.open.every(Boolean) && row.motion === 'still');
+      assert.ok([-1, 2].includes(row.between) && [0, 1, 3, 4].every(l => !row.mushroom[l]));
+      if (i < BURST) assert.ok(row.between < 0 && !row.mushroom[2], 'nothing to pick in the dark');
+      many += Number(row.mushroom[2]) + Number(row.between >= 0);
+    }
+    assert.ok(many > 20 && many < 35, String(many));
+    advance(r, SKY - 1);
+    r.lane = r.from = seed % LANES; // wherever she comes from
+    advance(r, 999);
+    assert.equal(share(r, HIMMELI), 1);
+  }
 });
-test('one run takes about five minutes', () => {
+test('the forest moves early: the first strip that moves is in sight within fifteen seconds', () => {
+  for (let seed = 1; seed <= 50; seed++) {
+    const r = newRun(seed), first = Array.from({ length: 40 }, (_, i) => i).find(i => r.rows(i).motion !== 'still')!;
+    let s = 0;
+    for (let i = 0; i < first - 6; i++) s += barSeconds(i);
+    assert.ok(s < 15, String(s));
+  }
+});
+test('the tempo grows to the dark, rests there, and is fastest at the peak', () => {
+  for (let i = 1; i < SKY - 3; i++) assert.ok(bpm(i) >= bpm(i - 1) && bpm(i) - bpm(i - 1) < 1.1);
+  for (let i = SKY; i < BURST; i++) assert.ok(bpm(i) < 85);
+  const all = Array.from({ length: HOME_ROW }, (_, i) => bpm(i));
+  assert.equal(Math.max(...all), bpm(LIFTS));
+  assert.ok(bpm(STARTS[CLOUD] + 5) < 75 && bpm(HOME_ROW) === 80 && bpm(-1) === 92);
+});
+test('one run takes a little under four minutes', () => {
   let s = 0;
   for (let i = 0; i < HOME_ROW; i++) s += barSeconds(i);
-  assert.ok(s > 280 && s < 310, String(s));
+  assert.ok(s > 215 && s < 240, String(s));
 });
 test('a run can start at any place', () => {
   for (let p = 0; p < PLACES.length; p++) assert.equal(advance(newRun(9, p), STARTS[p] + 0.8)[0].kind, 'place');
