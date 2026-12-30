@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.log
+.env*
+.playwright-mcp/
+
+# Sound packs whose licence does not allow sharing the raw files
+/private-audio/
