@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BURST, EASY, FADES, HARD, HIMMELI, HOME_ROW, LAKE, LIFTS, PLACES, SKY, STARTS, NORMAL, TAPIO, WINDOW, barSeconds, bpm, placeAt } from '../core/balance.ts';
+import { BURST, EASY, FADES, HARD, HIMMELI, IMPOSSIBLE, CLOUD, HOME_ROW, LAKE, LIFTS, PLACES, SKY, STARTS, NORMAL, TAPIO, WINDOW, barSeconds, bpm, placeAt } from '../core/balance.ts';
 import { play } from '../core/bot.ts';
 import { makeChart, wellFormed } from '../core/chart.ts';
 import { advance, isFree, newRun, openness, pluck, share, stars, times, whole } from '../core/run.ts';
@@ -29,8 +29,8 @@ test('played well, everything opens and it is worth five stars', () => {
     assert.equal(times(r), 4);
   }
 });
-test('nobody ever loses: without one key she comes home too, with a star, and sees every place', () => {
-  const r = newRun(), seen = [];
+test('on normal nobody ever loses: without one key she comes home too, with a star, and sees every place', () => {
+  const r = newRun(0, NORMAL), seen = [];
   for (let at = -1; !r.over; at += 0.05) seen.push(...advance(r, at));
   assert.equal(seen.at(-1)!.kind, 'home');
   assert.equal(stars(whole(r)), 1);
@@ -39,7 +39,7 @@ test('nobody ever loses: without one key she comes home too, with a star, and se
 });
 test('there is only one way: never two notes at the same moment, and every note that is not played is a miss', () => {
   for (const level of [EASY, NORMAL, HARD] as const) { const c = makeChart(level); assert.equal(new Set(c.map(n => n.t)).size, c.length); }
-  const r = newRun(1), missed = [];
+  const r = newRun(1, NORMAL), missed = [];
   for (let at = r.at; at < STARTS[LAKE]; at += 0.05) missed.push(...advance(r, at).filter(e => e.kind === 'missed'));
   assert.equal(missed.length, r.notes.filter(n => n.place === 1).length);
 });
@@ -111,4 +111,22 @@ test('played well, every level is worth five stars, and a slip on easy only step
   for (let at = 0; at < 8; at += 0.05) advance(r, at);
   assert.ok(r.streak === 32 || r.streak === 12, String(r.streak));
   for (let k = 0; k < 20; k++) assert.equal(pluck(r, 1)?.lost, 0);
+});
+test('impossible begins as full as the climax of hard, only gets fuller, and could still be played', () => {
+  const c = makeChart(IMPOSSIBLE), pace = (level: 2 | 3, from: number, to: number) => { let s = 0; for (let i = from; i < to; i++) s += barSeconds(i); return makeChart(level).filter(n => n.bar >= from && n.bar < to).reduce((k, n) => k + n.lanes.length, 0) / s; };
+  const climax = pace(HARD, BURST, FADES), scenes = [0, 1, 2, 4, 5].map(p => pace(IMPOSSIBLE, STARTS[p] + (p ? p === HIMMELI ? 1 : 0 : 2), p === HIMMELI ? FADES : STARTS[p + 1]));
+  assert.ok(scenes[0] > climax * 0.9 && scenes[0] < climax * 1.2, `${scenes[0]} and ${climax}`);
+  for (let k = 1; k < scenes.length; k++) assert.ok(scenes[k] > scenes[k - 1], String(scenes));
+  for (let i = 1; i < c.length; i++) { assert.ok(new Set(c[i].lanes).size === c[i].lanes.length && c[i].lanes.length <= 3); if (c[i].t - c[i - 1].t < 0.2) assert.ok(!c[i].lanes.some(l => c[i - 1].lanes.includes(l)), `the same string twice at ${c[i].t}`); }
+  assert.ok(c.filter(n => n.place === CLOUD).length < 12, 'the cloud is a rest');
+  assert.equal(stars(whole(play({ level: IMPOSSIBLE, ...sure }))), 5);
+});
+test('easy and normal can never be lost, hard and impossible can, but not by one bad moment', () => {
+  const walk = (level: 0 | 1 | 2 | 3) => { const r = newRun(0, level); let kind = ''; for (let at = r.at; at < HOME_ROW + 1 && !r.over; at += 0.05) for (const e of advance(r, at)) kind = e.kind; return { r, kind }; };
+  for (const level of [EASY, NORMAL] as const) { const { r, kind } = walk(level); assert.equal(kind, 'home'); assert.ok(r.jacket, 'the jacket helps here too'); }
+  for (const level of [HARD, IMPOSSIBLE] as const) { const { r, kind } = walk(level); assert.equal(kind, 'closed'); assert.ok(r.at > 4 && r.at < STARTS[LAKE], String(r.at)); }
+  for (const level of [HARD, IMPOSSIBLE] as const) { const r = play({ level, ...sure }); assert.ok(r.trust === 1 && r.at >= HOME_ROW); }
+  const m = newRun(0, IMPOSSIBLE); // hammering on every string at once does not help
+  for (let at = 0; at < STARTS[LAKE] && !m.over; at += 0.06) { advance(m, at); for (let l = 0; l < 5; l++) pluck(m, l); }
+  assert.ok(m.over);
 });

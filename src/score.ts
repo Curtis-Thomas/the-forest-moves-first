@@ -177,14 +177,14 @@ export function bar(i: number, times = 1): Note[] {
   if (i === SKY) out.push(...dark());
   return [...out, ...gifts(i, times)];
 }
-/** What the orchestra gives on top for a long streak. This is played live. */
+/** What the orchestra gives on top for a long streak. This is played live. It comes together with boom and clap, never between them: it carries the player, and does not play against them. */
 export function gifts(i: number, times: number): Note[] {
   const out: Note[] = [], place = placeAt(i);
   if (i < 0 || place >= CLOUD || i === SKY) return out;
   const up = key(i), chord = chordAt(i), ladder = [...chord.notes, chord.notes[0] + 12, chord.notes[1] + 12];
-  if (times > 1) for (const j of [3, 7]) out.push({ voice: 'harp', midi: ladder[j === 3 ? 4 : 3] + 12 + up, at: j / 8, long: 0, v: 0.1 });
-  if (times > 2) out.push({ voice: 'violin', midi: chord.notes[2] + 12 + up, at: -0.03, long: 0.95, v: 0.1 });
-  if (times > 3) for (const j of [1, 5]) out.push({ voice: 'glock', midi: ladder[j === 1 ? 2 : 4] + 24 + up, at: j / 8, long: 0, v: 0.02 });
+  if (times > 1) for (const [at, n] of [[0, 0], [0, 2], [CLAP, 1]]) out.push({ voice: 'harp', midi: ladder[n] + up, at, long: 0, v: 0.05 });
+  if (times > 2) out.push({ voice: 'violin', midi: chord.notes[2] + 12 + up, at: -0.03, long: 0.95, v: 0.06 });
+  if (times > 3) out.push({ voice: 'glock', midi: ladder[2] + 24 + up, at: 0, long: 0, v: 0.012 });
   return out;
 }
 /** The last chord, when the door opens. at and long in seconds. */

@@ -5,7 +5,7 @@ A small browser game for [The Map Moves First](https://itch.io/jam/the-map-moves
 
 Supper needs mushrooms, and Aunt Aino has made you tea. The wood is just behind the house. But the forest moves first, and it closes the way. Play your kantele, and it opens.
 
-One run is the whole game: about four minutes, start to end, and nobody can fail. **Play it before you read on, it is best as a surprise.**
+One run is the whole game: about four minutes, start to end, and on Easy and Normal nobody can fail. **Play it before you read on, it is best as a surprise.**
 
 ## How it plays
 
@@ -14,9 +14,10 @@ One run is the whole game: about four minutes, start to end, and nobody can fail
 - **Theme:** the way home is rearranged again and again while you are on it. You see each gate long before you reach it, and what you play decides how far it opens.
 - Eight scenes, built like an opera, from one string at a time to three at once. On Hard the climax is meant to be very hard, and nobody has to manage it all.
 - A long streak makes every mushroom count more, and more of the orchestra plays. One miss is always forgiven. The music never stops or fades because of a miss.
-- Nobody loses. Every run comes home, with one to five stars.
+- Every string you miss costs the trust of the forest, and the trees come in from both sides. Play well and they move back. Once in every run the jacket can save you.
+- On Easy and Normal the forest always leaves you a way: every run comes home, with one to five stars. On Hard and Impossible the trees can meet, and then the way is closed and the run is over.
 - The notes and the music are the same in every run, so you can learn them like a piece of music.
-- Three levels. **Easy:** three strings (F, Space, J), one at a time. **Normal:** five strings, sometimes two at once. **Hard:** every note, up to three strings, and very fast at the end. The five best baskets are remembered on this device.
+- Four levels. **Easy:** three strings (F, Space, J), one at a time. **Normal:** five strings, sometimes two at once. **Hard:** every note, up to three strings, and very fast at the end. **Impossible** opens when you have come home on Hard: it begins as full as the end of Hard, and gets harder from there. The five best baskets are remembered on this device.
 
 | Key | Does |
 |---|---|

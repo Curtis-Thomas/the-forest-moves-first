@@ -117,6 +117,8 @@ export function makeMixer(ctx: BaseAudioContext, bank: Bank, raw = false) {
       s.stop(at + hold + down + 0.05);
     }
   };
+  const pillow = ctx.createBiquadFilter();
+  pillow.type = 'lowpass'; pillow.frequency.value = 1300; pillow.Q.value = 0.5; pillow.connect(chair(seatOf('harp')));
   let turn = 0;
   const near = (voice: string, hz: number) => {
     const all = TONES[voice], far = (n: [string, number]) => Math.abs(Math.log(n[1] / hz)), best = Math.min(...all.map(far)), same = all.filter(n => far(n) < best + 0.03);
@@ -126,6 +128,7 @@ export function makeMixer(ctx: BaseAudioContext, bank: Bank, raw = false) {
     const loose = EXACT.has(n.voice) ? 0 : (Math.random() - 0.35) * 0.012, v = EXACT.has(n.voice) ? n.v : n.v * (0.93 + Math.random() * 0.14);
     if (!TONES[n.voice]) return start(n.voice, t + loose, v, 1, to, n.grow ? hold : 0, n.grow ? 'grow' : 'plain');
     const hz = 440 * 2 ** ((n.midi - 69) / 12), [file, real] = near(n.voice, hz);
+    if (n.voice === 'harp' && !raw && to === chair(seatOf('harp'))) to = pillow; // the same soft harp as in the orchestra
     if (n.voice === 'kantele') return start(file.replace(/\.\w+$/, ''), t + loose, v, hz / real, wood.get(to) ?? to, 0, 'soft');
     start(file.replace(/\.\w+$/, ''), t + loose, v, hz / real, to, hold, n.grow ? 'grow' : 'plain');
   };
@@ -162,11 +165,13 @@ export function makeMixer(ctx: BaseAudioContext, bank: Bank, raw = false) {
     rain(v: number, t = ctx.currentTime) { rain.gain.setTargetAtTime(v * 0.13, t, 0.8); },
     quiet(t = ctx.currentTime) { rain.gain.setTargetAtTime(0, t, 0.5); },
     stop() { hush(ctx.currentTime, 0.2); },
+    /** The forest closes: the music sinks away, and one great drum. */
+    close(t = ctx.currentTime) { hush(t, 0.45); rain.gain.setTargetAtTime(0, t, 0.5); start('bdrum', t, 0.8, 0.8, own[2]); start('bdrum', t + 1.1, 0.6, 0.7, own[2]); },
     /** The player plucks a string. Each sound was finished while loading, so this is one source and answers at once. */
     pluck(bar: number, lane: number, how: 'perfect' | 'good' | 'stray' | 'soft' | 'sky', times = 1, t = ctx.currentTime) {
       const row = Math.max(0, Math.min(HOME_ROW - 1, bar)), midi = stringNote(row, lane);
       // A string that is plucked again stops ringing first, as on a real one. So fast runs stay clear.
-      const hand = gain(own[lane], SWELL[placeAt(row)] * (t - struck < 0.3 ? 0.62 : 1)); // fast runs and chords add up, so each note in them is softer
+      const hand = gain(own[lane], SWELL[placeAt(row)] * (t - struck < 0.17 ? 0.5 : t - struck < 0.3 ? 0.62 : 1)); // fast runs and chords add up, so each note in them is softer
       struck = t;
       ringing[lane]?.gain.setTargetAtTime(0, t, 0.03);
       ringing[lane] = hand;

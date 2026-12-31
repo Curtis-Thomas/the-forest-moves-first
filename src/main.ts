@@ -1,5 +1,5 @@
-import { EASY, HARD, CLOUD, HIMMELI, PLACES, STARS, STARTS, STREAKS, placeAt, type Level } from '../core/balance.ts';
-import { add, readSave } from '../core/save.ts';
+import { EASY, HARD, CLOUD, HIMMELI, HOME_ROW, PLACES, STARS, STARTS, STREAKS, placeAt, type Level } from '../core/balance.ts';
+import { add, isOpen, readSave } from '../core/save.ts';
 import { advance, newRun, pluck, share, stars, times, whole, type Run } from '../core/run.ts';
 import { bake, makeSound, record } from './sound.ts';
 import { makeView } from './view.ts';
@@ -16,7 +16,7 @@ const touchy = matchMedia('(pointer: coarse)').matches, NAMES = ['D', 'F', 'Spac
 const KEYS_SHOWN = touchy ? '<p class="keys">Five strings from left to right: tap them with both thumbs.</p>' : `<p class="keys">${NAMES.map((n, k) => `<kbd class="k${k}">${n}</kbd>`).join('')}</p>`;
 const view = makeView($<HTMLCanvasElement>('view'));
 view.label(touchy ? ['', '', '', '', ''] : NAMES);
-type State = 'kitchen' | 'story' | 'ready' | 'running' | 'paused' | 'arriving';
+type State = 'kitchen' | 'story' | 'ready' | 'running' | 'paused' | 'arriving' | 'closing';
 let state: State = 'kitchen', run: Run = fresh(), sound: Awaited<ReturnType<typeof makeSound>> | null = null, since = 0;
 
 function fresh() { return newRun(from, save.level); }
@@ -47,8 +47,9 @@ const shown = (part: number) => '★'.repeat(stars(part)) + '☆'.repeat(5 - sta
 const percent = (part: number) => `${Math.floor(part * 100)}%`;
 function page(html: string) { $('page').innerHTML = html; $('card').hidden = false; $('page').querySelector<HTMLElement>('[data-first]')?.focus(); }
 
-const LEVELS = [['Easy', 'three strings, one at a time'], ['Normal', 'five strings, sometimes two'], ['Hard', 'every note, up to three strings, very fast at the end']];
-const CHOOSE = () => `<fieldset class="levels">${LEVELS.map(([name, what], k) => `<label><input type="radio" name="level" value="${k}" ${save.level === k ? 'checked' : ''}><b>${name}</b><span>${what}</span></label>`).join('')}</fieldset>`;
+const LEVELS = [['Easy', 'three strings, one at a time'], ['Normal', 'five strings, sometimes two'], ['Hard', 'every note, and the forest can close the way'], ['Impossible', 'begins where Hard ends. Good luck']];
+const open = (k: number) => isOpen(save, k as Level) || (import.meta.env.DEV && location.search.includes('all')); // ?all: for testing
+const CHOOSE = () => `<fieldset class="levels">${LEVELS.map(([name, what], k) => `<label ${open(k) ? '' : 'class="locked"'}><input type="radio" name="level" value="${k}" ${save.level === k ? 'checked' : ''} ${open(k) ? '' : 'disabled'}><b>${name}</b><span>${open(k) ? what : 'Come home on Hard, and it opens'}</span></label>`).join('')}</fieldset>`;
 /** The keys that this level does not use are pale. */
 const shown3 = () => document.querySelectorAll<HTMLElement>('.k0, .k4').forEach(k => k.classList.toggle('pale', save.level === EASY));
 function settings() {
@@ -132,14 +133,48 @@ function arrive(dt: number) {
   if (arrived < 3.4) return;
   talk(AFTER, 'Sit down to supper', result);
 }
+/** On Hard and Impossible: the trust is gone, and the forest closes the way. In the old stories people in its cover walked in circles until something called them back. */
+function closed() {
+  to('closing');
+  arrived = 0;
+  $('hud').hidden = true;
+  quiet();
+  sound!.mix.close();
+}
+function lostWay(dt: number) {
+  arrived += dt;
+  if (arrived < 3.2) return;
+  to('kitchen');
+  save.runs++;
+  keep();
+  const p = PLACES[placeAt(run.at)];
+  page(`<h1>The forest closed the way</h1><p>You walk in circles, and no tree stands where it stood before. Then Aino calls your name, and there is the house again.</p>
+    <p>You came as far as <b>${p.name}</b>, <b>${percent(run.at / HOME_ROW)}</b> of the way, with <b>${run.basket}</b> mushrooms. Longest streak: <b>${run.longest}</b>.</p>${CHOOSE()}
+    <div class="row"><button id="go" data-first>Go out again</button>${SETTINGS()}</div>${list()}`);
+  settings();
+}
+/** How far the trees have come in from both sides: 0 not at all, 0.5 up to the strings, 1 shut. */
+let shut = 0, warned: Run | null = null;
+const wood = [$('left'), $('right')];
+const spruce = (x: number, top: number, wide: number) => { const n = 11, side = (s: number) => Array.from({ length: n }, (_, k) => { const t = (k + 1) / n, y = top + (1040 - top) * t; return [[x + s * wide * t * (0.9 + 0.2 * ((k * 7) % 3) / 2), y], [x + s * wide * t * 0.55, y - 14]]; }).flat(); return `M${[[x, top], ...side(1), ...side(-1).reverse()].map(p => p.map(Math.round).join(' ')).join('L')}Z`; };
+for (const w of wood) w.innerHTML = `<svg viewBox="0 0 600 1000" preserveAspectRatio="none"><path fill="#17342b" d="${spruce(505, 250, 95)}${spruce(415, 90, 130)}"/><path fill="#0e241e" d="${spruce(330, -60, 170)}${spruce(450, 480, 90)}"/><path fill="#071410" d="M0 0H215V1000H0Z${spruce(215, -120, 190)}${spruce(350, 380, 120)}"/></svg>`;
+function closeIn(dt: number) {
+  const danger = (state === 'running' || state === 'paused') ? Math.max(0, Math.min(1, (0.8 - run.trust) / 0.8)) * 0.5 : 0;
+  shut = state === 'closing' ? Math.min(1, shut + dt * 0.55) : state === 'running' || state === 'paused' ? shut + (danger - shut) * Math.min(1, dt * 3) : 0;
+  const out = shut < 0.5 ? 100 - shut * 84 : 58 * (1 - (shut - 0.5) * 2) ** 2;
+  wood.forEach((w, k) => { w.style.visibility = shut > 0.004 ? 'visible' : 'hidden'; w.style.transform = `translateX(${(k ? 1 : -1) * out}%)`; });
+  if (state === 'running' && run.trust < 0.4 && warned !== run) { warned = run; say('The forest is closing in', 'Play, and it opens again', 2200); }
+}
 function result() {
   to('kitchen');
   const part = whole(run), now = add(save, { mushrooms: run.basket, share: part, streak: run.longest, level: run.level });
+  const opened = run.level === HARD && !save.hard;
+  save.hard ||= run.level >= HARD;
   save.runs++;
   keep();
   page(`<h1>${now === 0 ? 'Your best basket' : 'A full basket'}</h1><p class="big"><b>${run.basket}</b> mushrooms <span class="stars">${shown(part)}</span></p>
     <p>You played <b>${percent(part)}</b> of the music. Longest streak: <b>${run.longest}</b>. Perfectly in time: <b>${percent(run.played ? run.perfect / run.played : 0)}</b>.</p>
-    <div class="result">${PLACES.map((p, i) => `<div>${p.name}<br><b>${percent(share(run, i))}</b></div>`).join('')}</div>${list(now)}${CHOOSE()}
+    <div class="result">${PLACES.map((p, i) => `<div>${p.name}<br><b>${percent(share(run, i))}</b></div>`).join('')}</div>${opened ? '<p><b>You came home on Hard. Impossible is open now.</b></p>' : ''}${list(now)}${CHOOSE()}
     <div class="row"><button id="go" data-first>Go out again</button>${SETTINGS()}</div>`);
   settings();
 }
@@ -155,7 +190,7 @@ function hud() {
 }
 const bump = (id: string) => $(id).animate([{ transform: 'scale(1.18)' }, { transform: 'none' }], { duration: 160 });
 
-function lost(n: number) { if (n >= STREAKS[0] && run.level === HARD) float('Streak over', true); }
+function lost(n: number) { if (n >= STREAKS[0] && run.level >= HARD) float('Streak over', true); }
 function richer(was: number) { if (times(run) > was) { sound!.mix.rise(Math.floor(run.at)); if (placeAt(run.at) !== HIMMELI) float(`x${times(run)}`, true); bump('times'); } }
 function catchUp() {
   if (state !== 'running') return;
@@ -168,6 +203,7 @@ function catchUp() {
       if (p !== HIMMELI) say(PLACES[p].name, PLACES[p].line, 3000);
       if (PLACES[p].hint) setTimeout(() => { if (state === 'running' && run === here && placeAt(run.at) === p) say('', PLACES[p].hint, 3400); }, 3100);
     }
+    if (e.kind === 'closed') { hud(); return closed(); }
     if (e.kind === 'home') { hud(); return end(); }
   }
   richer(was);
@@ -213,8 +249,10 @@ function frame(t: number) {
     hud();
   }
   if (state === 'arriving') arrive(dt);
+  if (state === 'closing') lostWay(dt);
+  closeIn(dt);
   const dark = view.draw(run, t / 1000, dt, state === 'running' || (state === 'arriving' && arrived < 2.2), save.soft);
-  $('dark').style.opacity = String(state === 'running' || state === 'paused' ? dark : 0);
+  $('dark').style.opacity = String(state === 'running' || state === 'paused' ? dark : state === 'closing' ? Math.max(0, Math.min(1, (arrived - 1.5) / 1.2)) : 0);
   requestAnimationFrame(frame);
 }
 kitchen();

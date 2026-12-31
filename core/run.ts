@@ -1,9 +1,10 @@
-import { FREE_BARS, HARD, HOME_ROW, LANES, LOST, MISSES, PERFECT, PLACES, STARS, STARTS, STRAYS, STREAKS, TAPIO, WINDOW, type Level } from './balance.ts';
+import { CLOUD, FREE_BARS, HARD, HOME_ROW, LANES, LOST, MISSES, PERFECT, PLACES, RESCUE, STARS, STARTS, STRAYS, STREAKS, TAPIO, TRUST, WINDOW, placeAt, type Level } from './balance.ts';
 import { makeChart, type Note } from './chart.ts';
 
 // Rules only. On the boom the trees step into the way. Every string that is played in time opens its lane, and she runs where it opened.
-// Nobody can fail: what is not played stays closed, and she slips through between the branches.
-export type Happening = { kind: 'missed' | 'place' | 'home' | 'jacket'; row: number; lost?: number; note?: Note };
+// On Easy and Normal nobody can fail: what is not played stays closed, and she slips through between the branches.
+// On Hard and Impossible the forest loses its trust with every miss, and when nothing is left of it, it closes the way.
+export type Happening = { kind: 'missed' | 'place' | 'home' | 'jacket' | 'closed'; row: number; lost?: number; note?: Note };
 export type Timing = 'perfect' | 'good' | 'stray';
 export type Pluck = { timing: Timing; lane: number; note?: Note; count: number; whole: boolean; lost: number }; // whole: the last string of its chord
 export type Run = {
@@ -13,6 +14,8 @@ export type Run = {
   jacket: boolean; freeUntil: number;
   basket: number; streak: number; longest: number; missed: number; strays: number; perfect: number; played: number;
   hits: number[]; totals: number[]; over: boolean;
+  astray: number; // misses in a row, whatever the streak does
+  trust: number; // 1: the forest lets her pass. 0: it closes
 };
 const MIDDLE = (LANES - 1) / 2;
 export const newRun = (place = 0, level: Level = HARD): Run => {
@@ -20,7 +23,7 @@ export const newRun = (place = 0, level: Level = HARD): Run => {
   for (const n of notes) totals[n.place]++;
   return {
     level, notes, start, at: start - 1, first: notes.findIndex(n => n.t >= start), next: place, lane: MIDDLE, opened: Array.from({ length: HOME_ROW }, () => Array<boolean>(LANES).fill(false)),
-    jacket: false, freeUntil: -1, basket: 0, streak: 0, longest: 0, missed: 0, strays: 0, perfect: 0, played: 0, hits: PLACES.map(() => 0), totals, over: false,
+    jacket: false, freeUntil: -1, basket: 0, streak: 0, longest: 0, missed: 0, strays: 0, perfect: 0, played: 0, hits: PLACES.map(() => 0), totals, over: false, astray: 0, trust: 1,
   };
 };
 export const times = (run: Run) => 1 + STREAKS.filter(s => run.streak >= s).length;
@@ -39,12 +42,18 @@ export const whole = (run: Run) => Math.min(1, run.hits.reduce((a, b) => a + b, 
 export const stars = (part: number) => Math.max(1, STARS.filter(s => part >= s).length);
 
 /** Tells how long the streak was. On Hard it is gone, else she only steps down by one, from x4 to x3. */
-function end(run: Run) { const lost = run.streak; run.streak = run.level === HARD ? 0 : STREAKS[times(run) - 3] ?? 0; run.missed = run.level === HARD ? run.missed : 0; return lost; }
+function end(run: Run) { const lost = run.streak; run.streak = run.level >= HARD ? 0 : STREAKS[times(run) - 3] ?? 0; run.missed = run.level >= HARD ? run.missed : 0; return lost; }
+/** Up on the cloud and at home nothing can happen any more. */
+function trust(run: Run, what: 'hit' | 'miss' | 'stray', many = 1) {
+  const t = TRUST[run.level];
+  if (placeAt(run.at) < CLOUD) run.trust = Math.max(t.least, Math.min(1, run.trust + (what === 'hit' ? t.hit : -t[what]) * many));
+}
 function hit(run: Run, note: Note, k: number) {
+  trust(run, 'hit');
   note.hit[k] = true;
   note.done = note.hit.every(Boolean);
   run.hits[note.place] += 1 / note.lanes.length;
-  run.missed = run.strays = 0;
+  run.missed = run.strays = run.astray = 0;
   run.streak++;
   run.longest = Math.max(run.longest, run.streak);
   const count = PLACES[note.place].worth * times(run);
@@ -63,7 +72,8 @@ export function pluck(run: Run, lane: number): Pluck | null {
     if (j < 0 || (best && Math.abs(run.at - best.t) <= Math.abs(run.at - n.t))) continue;
     best = n; k = j;
   }
-  if (!best) return { timing: 'stray', lane, count: 0, whole: false, lost: ++run.strays >= STRAYS && run.level === HARD ? end(run) : 0 };
+  if (!best) trust(run, 'stray');
+  if (!best) return { timing: 'stray', lane, count: 0, whole: false, lost: ++run.strays >= STRAYS && run.level >= HARD ? end(run) : 0 };
   const timing = Math.abs(run.at - best.t) <= PERFECT[run.level] ? 'perfect' : 'good', count = hit(run, best, k), to = free ? lane : best.lanes[k];
   run.played++;
   if (timing === 'perfect') run.perfect++;
@@ -81,15 +91,19 @@ export function advance(run: Run, to: number) {
     const n = run.notes[run.first];
     if (n.done || n.closed) continue;
     n.closed = true;
+    trust(run, 'miss', n.hit.filter(h => !h).length);
     if (n.hit.some(Boolean)) continue; // a part of a chord is not a miss
+    run.astray++;
     out.push({ kind: 'missed', row: n.bar, note: n, lost: ++run.missed >= MISSES[run.level] ? end(run) : 0 });
-    if (!run.jacket && n.place >= TAPIO && run.missed >= LOST) { // once in every run, when the forest has her in its cover
+    if (!run.jacket && n.place >= TAPIO && run.astray >= LOST) { // once in every run, when the forest has her in its cover
       run.jacket = true;
       run.missed = 0;
+      run.trust = Math.min(1, run.trust + RESCUE);
       run.freeUntil = n.bar + FREE_BARS;
       out.push({ kind: 'jacket', row: n.bar });
     }
   }
+  if (run.trust <= 0) { run.over = true; out.push({ kind: 'closed', row: Math.floor(run.at) }); return out; }
   if (run.at >= HOME_ROW) { run.over = true; out.push({ kind: 'home', row: HOME_ROW }); }
   return out;
 }

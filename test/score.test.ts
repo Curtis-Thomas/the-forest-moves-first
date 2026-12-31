@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BURST, CLOUD, FADES, FLARES, FOX, HEAVEN, HIMMELI, HOLD, HOME, HOME_ROW, LAKE, LIFTS, RISES, SKY, SPRUCE, STARTS, TAPIO, placeAt } from '../core/balance.ts';
-import { bar, chordAt, stringNote } from '../src/score.ts';
+import { bar, chordAt, gifts, stringNote } from '../src/score.ts';
 
 const D_MAJOR = new Set([2, 4, 6, 7, 9, 11, 1]);
 const DRUMS = /^(boom|clap|frame|bdrum|crash|gong|shimmer|swell|cranes|shaker|timp)/;
@@ -64,4 +64,7 @@ test('the bass moves more and more: held, twice a bar, then a pulse', () => {
 });
 test('every flare of the sky falls on a crash cymbal', () => {
   for (const i of FLARES) assert.ok(placeAt(i) === HIMMELI && bar(i).some(n => n.voice === 'crash'), `bar ${i}`);
+});
+test('what a streak adds always falls on boom or clap', () => {
+  for (let i = 0; i < HOME_ROW; i++) for (const n of gifts(i, 4)) assert.ok(n.long || n.at === 0 || n.at === 0.5, `bar ${i}: ${n.voice} at ${n.at}`);
 });

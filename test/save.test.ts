@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { add, newSave, readSave } from '../core/save.ts';
+import { add, isOpen, newSave, readSave } from '../core/save.ts';
 
 test('the list keeps the best five in order', () => {
   const s = newSave(), one = (mushrooms: number) => add(s, { mushrooms, share: 0.5, streak: 3, level: 1 });
@@ -14,4 +14,11 @@ test('the list keeps the best five in order', () => {
 });
 test('a broken save does not break the game', () => {
   for (const bad of [null, '', '{', 'null', '[]', '{"best":[3,null,{"mushrooms":"x"}],"music":9}', '{"mushrooms":50,"things":{"coat":2}}']) assert.deepEqual(readSave(bad).best, []);
+});
+test('impossible stays shut until somebody came home on hard', () => {
+  const s = newSave();
+  assert.deepEqual([0, 1, 2, 3].map(l => isOpen(s, l as 0 | 1 | 2 | 3)), [true, true, true, false]);
+  assert.equal(readSave(JSON.stringify({ ...s, level: 3 })).level, 2);
+  s.hard = true;
+  assert.ok(isOpen(s, 3) && isOpen(readSave(JSON.stringify(s)), 3));
 });
