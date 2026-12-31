@@ -148,6 +148,11 @@ export function makeGirl() {
   const found = part(tub, join(...heap));
   found.geometry.setDrawRange(0, 0);
   linings.forEach(m => { m.visible = false; });
+  // Her kantele, carved from one piece of wood, with five strings. She holds it only in the story before the run
+  const board = new THREE.Shape([[-0.4, -0.05], [0.3, -0.12], [0.36, -0.06], [0.33, 0.1], [0.24, 0.13], [-0.4, 0.05], [-0.44, 0]].map(([x, y]) => new THREE.Vector2(x, y)));
+  const zither = part(body, join(tint(new THREE.ExtrudeGeometry(board, { depth: 0.045, bevelEnabled: true, bevelSize: 0.014, bevelThickness: 0.012, bevelSegments: 3 }).rotateX(-Math.PI / 2), (x, y, z) => (y > 0.05 ? mix('#d99a52', '#f0c27c', 0.5 + 0.5 * Math.sin(z * 90 + Math.sin(x * 9) * 2)) : new THREE.Color('#8a5428'))), tint(new THREE.CircleGeometry(0.036, 20).rotateX(-Math.PI / 2).translate(0.16, 0.0585, 0), '#5a3418'),
+    ...[0, 1, 2, 3, 4].flatMap(k => { const a = -0.036 + k * 0.018, b = -0.09 + k * 0.044; return [tint(new THREE.CylinderGeometry(0.0035, 0.0035, 0.64, 6).rotateZ(Math.PI / 2).rotateY(-Math.atan2(b - a, 0.64)).translate(-0.05, 0.075, (a + b) / 2), '#fff0c0'), tint(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 8).translate(0.27, 0.075, b), '#5a3418')]; })), -0.16, 0.76, -0.37);
+  zither.visible = false;
 
   let last = -1, run = 0, hop = 0;
   const goal = new THREE.Color(), shade = new THREE.Color(), one = { h: 0, s: 0, l: 0 };
@@ -188,6 +193,15 @@ export function makeGirl() {
       braids.forEach((b, k) => b.rotation.set(-(0.12 + go * (0.42 + late * 0.26) + air * (0.55 + 0.12 * Math.sin(seconds * 1.6 + k))), 0, (k ? 1 : -1) * (0.1 + go * 0.1 + air * 0.25) - sin * 0.16 * go - lean * 0.8));
       tail.rotation.set(-(0.05 + go * (0.35 + late * 0.22) + air * 0.5), 0, sin * 0.12 * go);
       pom.rotation.set(-go * (0.1 + late * 0.22), 0, -sin * 0.16 * go - lean * 0.6);
+    },
+    /** After pose: she holds her kantele before her, and her free hand plucks it. hold and pluck: 0 to 1. */
+    kantele(hold: number, pluck: number) {
+      zither.visible = hold > 0.01;
+      if (!zither.visible) return;
+      zither.position.y = 0.76 - (1 - hold) * 0.1; zither.rotation.set(0.5, 0.35, 0.12); zither.scale.setScalar(0.6 + 0.4 * hold);
+      const { shoulder, elbow } = arms[0], turn = (r: THREE.Euler, x: number, z: number) => { r.x += (x - r.x) * hold; r.z += (z - r.z) * hold; };
+      turn(shoulder.rotation, 0.62 + pluck * 0.16, -0.24); turn(elbow.rotation, 1.12 - pluck * 0.3, 0.3);
+      head.rotation.x -= hold * 0.1 * (1 - pluck);
     },
     night(v: number) { skin.u.uSelf.value = 0.06 + v * 0.2; },
     /** The light of the scene. low sun: warm from ahead on the left. night: dim and blue green, with the northern lights on her edges. power: the climax. */

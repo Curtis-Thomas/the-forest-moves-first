@@ -128,6 +128,35 @@ function nightSpruce(o: Night) {
   const sparks = o.sparks ? [0.6, 2.9, 4.6].map((a, k) => soft(new THREE.OctahedronGeometry(0.02).translate(Math.cos(a) * o.wide * 0.86, 0.16 + k * 0.05, Math.sin(a) * o.wide * 0.86), () => new THREE.Color(o.sparks))) : [];
   return mergeGeometries([post(0.07, 0.12, 0.5, 0.4, o.trunk), built(p, n, c, faces), ...sparks])!;
 }
+/** A giant of the old spruce wood, as high as 1: a straight trunk that stays bare below, and whorl over whorl of hanging boughs above it, folded
+ * like the ones of nightSpruce, long and short in turn, so there is deep shade between them. aKind: x is bark, y is how far out on a bough, z how near its hem. */
+export function oldSpruce(seed: number, wide: number, bare: number) {
+  const r01 = dice(seed), p: number[] = [], n: number[] = [], c: number[] = [], kind: number[] = [], faces: number[] = [], [low, high, ridge, tips, dark, wood] = ['#0a231f', '#265a42', '#437a4a', '#86a05a', '#2e211c', '#6b4d3c'].map(x => new THREE.Color(x)), col = new THREE.Color(), v = new THREE.Vector3();
+  const corner = (x: number, y: number, z: number, nx: number, ny: number, nz: number, k: THREE.Color, bark: number, out: number, hem = 0) => { v.set(nx, ny, nz).normalize(); p.push(x, y, z); n.push(v.x, v.y, v.z); c.push(k.r, k.g, k.b); kind.push(bark, out, hem); return p.length / 3 - 1; };
+  const ring = (rows: [number, number, THREE.Color][], around: number, bark: number, wave: (a: number, k: number) => number) => rows.forEach(([r, y, k], i) => {
+    for (let j = 0; j <= around; j++) { const a = j / around * 6.2832, q = r * wave(a, i), at = corner(Math.cos(a) * q, y, Math.sin(a) * q, Math.cos(a), 0.1, Math.sin(a), k, bark, 0); if (i && j) faces.push(at - 1, at, at - around - 2, at, at - around - 1, at - around - 2); }
+  });
+  // The trunk, with roots that hold on to the ground
+  ring([[0.062, -0.012, dark], [0.036, 0.022, dark], [0.0275, 0.08, wood], [0.024, bare + 0.12, wood], [0.012, 0.62, dark]], 11, 1, (a, k) => 1 + [0.3, 0.13, 0.04, 0, 0][k] * Math.sin(a * 4 + seed));
+  // Dead twigs below, thin and grey
+  for (let k = 0; k < 7; k++) { const a = k * 2.4 + seed, y = bare * (0.42 + k * 0.09), l = wide * (0.25 + r01() * 0.3), x = Math.cos(a), z = Math.sin(a), at = corner(x * 0.02, y + 0.003, z * 0.02, x, 0.6, z, wood, 1, 0); corner(x * 0.02, y - 0.003, z * 0.02, x, 0, z, dark, 1, 0); corner(x * l, y - l * 0.35, z * l, x, 0.6, z, wood, 1, 0); faces.push(at, at + 1, at + 2); }
+  const WHORLS = 18;
+  for (let w = 0; w < WHORLS; w++) {
+    const t = w / (WHORLS - 1), many = Math.round(20 - 13 * t), y = bare + (0.94 - bare) * t ** 0.9, reach = wide * (1 - t) ** 0.8 * (0.86 + 0.2 * Math.sin(w * 2.6 + seed)) * (w ? 1 : 0.75) + 0.009, tall = 0.09 - 0.045 * t, step = 6.2832 / many, first = p.length / 3, shade = new THREE.Color().copy(low).lerp(high, 0.12 + 0.3 * t);
+    const at = (a: number, r: number, h: number, up: number, k: THREE.Color, hem: number) => corner(Math.cos(a) * r, h, Math.sin(a) * r, Math.cos(a), up, Math.sin(a), k, 0, r / reach, hem);
+    for (let k = 0; k < many; k++) { // the same five corners as in the night: stem, back, fold, tip, hem
+      const a = w * 1.3 + (k + (r01() - 0.5) * 0.45) * step, long = reach * (1.12 - 0.42 * r01()), hang = (0.66 - 0.26 * t) * long * (0.75 + r01() * 0.5), side = a + step * 0.5, own = r01();
+      at(a, reach * 0.1, y + tall, 0.5, low, 0);
+      at(a, long * 0.58, y + tall * 0.42 - hang * 0.24, 1, col.copy(high).lerp(ridge, 0.3 + 0.6 * own), 0.4);
+      at(side, reach * 0.45, y + tall * 0.3 - hang * 0.42, 0.3, shade, 0.4);
+      at(a + (r01() - 0.5) * 0.12, long, y - hang * 0.86, 0.8, col.copy(ridge).lerp(tips, 0.25 + 0.7 * r01()), 1);
+      at(side, reach * (0.6 + 0.14 * r01()), y - hang * 0.85, 0.2, col.copy(low).lerp(high, 0.7), 1);
+      const q = first + k * 5, f = first + (k + 1) % many * 5;
+      faces.push(q, q + 2, q + 1, q, f, q + 2, f, f + 1, q + 2, q + 1, q + 4, q + 3, q + 1, q + 2, q + 4, q + 2, f + 1, q + 4, f + 1, f + 3, q + 4);
+    }
+  }
+  return built(p, n, c, faces).setAttribute('aKind', new THREE.Float32BufferAttribute(kind, 3));
+}
 /** A silver birch in ruska: a slender white stem with dark marks, boughs that rise, and thin twigs of golden leaves that hang from them. */
 function birch() {
   const r01 = dice(23), V = (a: number, b: number, c: number) => new THREE.Vector3(a, b, c), stem = [V(0, -0.02, 0), V(0.025, 0.8, 0.01), V(-0.02, 1.6, 0.015), V(0.03, 2.62, 0)], line = new THREE.CatmullRomCurve3(stem), out: THREE.BufferGeometry[] = [];
@@ -213,7 +242,8 @@ export const SKERRY = all([islet(0.8, 0.5, 0.2, 3), islet(0.4, 0.3, 0.12, 7, 1.0
 export const TREES = [
   // Birch in ruska, the autumn gold
   birch(),
-  spruce('#1f4a38', '#4f8f63', '#6fa874', '#5a4030'),
+  // The spruce wood by day: the same hanging boughs in warm green, and evening sun on their tips
+  nightSpruce({ seed: 19, wide: 0.72, whorls: 9, sag: 0.46, lift: 0.14, ragged: 0.36, body: ['#0f3026', '#2f6b45'], ridge: '#4b8650', tips: '#a9b768', trunk: '#5a4030' }),
   // A pine of the lake on its own small rock
   all([islet(0.62, 0.5, 0.14, 2), ...pine(-0.12, 0, 2.25, 0.36, 5, 0.7, 0.1)]),
   // Tapio's forest: old spruces, mossy and heavy, with beard lichen

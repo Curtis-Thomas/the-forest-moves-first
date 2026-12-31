@@ -5,16 +5,16 @@ import { egg, join, mix, softSkin, tint } from './girl.ts';
 const RED = '#a93526', DARK = '#7c241b', WHITE = '#fbf3e2', WOOD = '#a88f72', STONE = '#9a948c';
 const luck = (n: number) => { const s = Math.sin(n * 91.7) * 43758.5453; return s - Math.floor(s); };
 /** Boards and beams with soft edges. x and z are the middle, y is the bottom. */
-const beam = (w: number, h: number, d: number, x: number, y: number, z: number, r = 0.03) => new RoundedBoxGeometry(w, h, d, 1, Math.min(r, w / 2.1, h / 2.1, d / 2.1)).translate(x, y + h / 2, z);
+export const beam = (w: number, h: number, d: number, x: number, y: number, z: number, r = 0.03) => new RoundedBoxGeometry(w, h, d, 1, Math.min(r, w / 2.1, h / 2.1, d / 2.1)).translate(x, y + h / 2, z);
 /** A round pole from a to b. */
-function pole(a: [number, number, number], b: [number, number, number], r: number, top = r) {
+export function pole(a: [number, number, number], b: [number, number, number], r: number, top = r) {
   const from = new THREE.Vector3(...a), way = new THREE.Vector3(...b).sub(from), g = new THREE.CapsuleGeometry(1, 1, 2, 9);
   const p = g.attributes.position, long = way.length();
   for (let i = 0; i < p.count; i++) { const y = p.getY(i), end = y > 0 ? 1 : 0, w = end ? top : r; p.setXYZ(i, p.getX(i) * w, end ? long + (y - 0.5) * w : (y + 0.5) * w, p.getZ(i) * w); }
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.normalize()));
   return g.translate(...a);
 }
-function glowPicture(power: number) {
+export function glowPicture(power: number) {
   const n = 64, d = new Uint8Array(n * n * 4);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) d.set([255, 255, 255, 255 * Math.max(0, 1 - Math.hypot((x + 0.5) / n * 2 - 1, (y + 0.5) / n * 2 - 1)) ** power], (y * n + x) * 4);
   const t = new THREE.DataTexture(d, n, n);
@@ -197,7 +197,7 @@ export function makeHouse() {
   };
 }
 /** One half of the curtains, held to the side. */
-function curtain(s: number, w: number, h: number) {
+export function curtain(s: number, w: number, h: number) {
   const g = new THREE.PlaneGeometry(1, 1, 8, 12), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const u = p.getX(i) + 0.5, t = p.getY(i) + 0.5, wide = 0.2 + 0.4 * Math.max(0, (t - 0.35) / 0.65) ** 1.6 + 0.06 * Math.max(0, 0.35 - t); p.setXYZ(i, s * (w / 2 - u * wide), t * h, 0); }
   if (s > 0) g.setIndex(Array.from(g.index!.array).reverse());

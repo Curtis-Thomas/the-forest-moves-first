@@ -43,7 +43,9 @@ const skyName = (bar: number) => Array.from({ length: LANES }, (_, l) => stringN
 /** Every string and every chord of the climax that the player can meet, made once. */
 async function stringBank(bank: Bank, rate: number) {
   const bars = Array.from({ length: HOME_ROW }, (_, i) => i), fiveAt = (i: number) => Array.from({ length: LANES }, (_, l) => stringNote(i, l));
-  await makeKantele(bank, rate, [...new Set(bars.flatMap(fiveAt))], [...new Map(bars.filter(i => i >= BURST && placeAt(i) === HIMMELI).map((i): [string, number[]] => [`sky-${skyName(i)}`, fiveAt(i)]))]);
+  // One at a time, or the picture would stand still for a second or two.
+  const jobs: [number[], [string, number[]][]][] = [...[...new Set(bars.flatMap(fiveAt))].map((m): [number[], []] => [[m], []]), ...[...new Map(bars.filter(i => i >= BURST && placeAt(i) === HIMMELI).map((i): [string, number[]] => [`sky-${skyName(i)}`, fiveAt(i)]))].map((c): [number[], [string, number[]][]] => [[], [c]])];
+  for (const j of jobs) { await makeKantele(bank, rate, ...j); await new Promise(r => setTimeout(r, 12)); }
 }
 
 export function makeMixer(ctx: BaseAudioContext, bank: Bank, raw = false) {
@@ -185,6 +187,8 @@ export function makeMixer(ctx: BaseAudioContext, bank: Bank, raw = false) {
       [0, 12, 24].flatMap(up => [0, 1, 2].map(l => stringNote(Math.max(0, Math.min(HOME_ROW - 1, row)), l) - 12 + up)).forEach((n, j) => play({ voice: 'harp', midi: n, at: 0, long: 0, v: 0.16 + j * 0.015 }, t + j * 0.045, 0));
       start('shimmer', t, 0.2, 1.2, chair('far'));
     },
+    /** The tea in the story: a slow, warm harp that opens upward. */
+    glow(t = ctx.currentTime) { [0, 12].flatMap(up => [0, 1, 2, 3].map(l => stringNote(0, l) - 24 + up)).forEach((n, j) => play({ voice: 'harp', midi: n, at: 0, long: 0, v: 0.2 - j * 0.008 }, t + j * 0.17, 0)); },
     stumble(t = ctx.currentTime) { start('bdrum', t, 0.4, 1.3, own[2]);  },
     jacket(t = ctx.currentTime) { start('whoosh', t, 0.3, 0.8, own[2]); [74, 69, 66, 62].forEach((n, k) => play({ voice: 'harp', midi: n, at: 0, long: 0, v: 0.35 }, t + 0.1 + k * 0.1, 0, own[2])); },
   };

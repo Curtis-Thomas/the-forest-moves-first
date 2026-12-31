@@ -23,7 +23,7 @@ export type Place = { key: string; name: string; line: string; hint: string; wor
 export const PLACES: Place[] = [
   { key: 'birch', name: 'The birch wood', line: 'Five strings, and the trees listen.', hint: 'Play the string when its light reaches you', worth: 1, strips: 12 },
   { key: 'spruce', name: 'The spruce wood', line: 'The forest moves first.', hint: 'It closes the way. Your strings open it.', worth: 2, strips: 28 },
-  { key: 'lake', name: 'The lake', line: 'The water people rise to listen.', hint: 'Two lights together: two strings at once', worth: 3, strips: 36 },
+  { key: 'lake', name: 'The lake', line: 'The whole lake holds its breath.', hint: 'Two lights together: two strings at once', worth: 3, strips: 36 },
   { key: 'tapio', name: "Tapio's forest", line: 'Shh. It is listening.', hint: '', worth: 4, strips: 36 },
   { key: 'fox', name: 'The fox fires', line: 'Follow the fox.', hint: '', worth: 5, strips: 36 },
   { key: 'himmeli', name: 'The sky opens', line: '', hint: '', worth: 5, strips: 39 },

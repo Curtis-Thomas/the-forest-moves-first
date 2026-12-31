@@ -4,9 +4,9 @@ import { LAKE, PLACES, STARTS, TAPIO, blend } from '../core/balance.ts';
 import type { Scene } from './scene.ts';
 
 // The lake at sunset, painted the way the Finnish painters of the 1890s saw it: fells behind fells, mist, islands with pines and
-// a great evening sky. In the 41st poem of the Kalevala the kantele is played and the water comes to listen: the fish lift
-// their heads, and Ahto's people rise from the deep. Here they are made of nothing but mist and light.
-// Bar 0 of the scene: the water opens. From 9: shoals of light. From 17: the water people rise. 27 to 33: all of it. Then it sinks.
+// a great evening sky. In the 41st poem of the Kalevala the kantele is played and all that lives in the water comes to listen.
+// Bar 0 of the scene: the water opens. From 4: a pair of loons swims along with their young. From 9: a goldeneye with her brood, perch and
+// dragonflies, and one light after the other on the far shore. 27 to 33: the whole lake sparkles. Then the birds fall behind.
 const LONG = 8.6, FROM = STARTS[LAKE], TO = STARTS[TAPIO], BARS = PLACES[LAKE].strips;
 const clamp = (n: number) => Math.max(0, Math.min(1, n)), smooth = (a: number, b: number, n: number) => { const t = clamp((n - a) / (b - a)); return t * t * (3 - 2 * t); };
 const rnd = (n: number) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
@@ -238,7 +238,7 @@ function makeWater(map: THREE.Texture, waves: THREE.Texture) {
   return { mesh, u };
 }
 
-/** Flat pictures on the water, all in one draw: kind 0 is a ring that spreads, kind 1 a fish of light under the surface. */
+/** Flat pictures on the water, all in one draw: kind 0 is a ring that spreads, kind 1 the soft wake behind a bird that swims. */
 function makeTraces(n: number) {
   const g = new THREE.InstancedBufferGeometry(), flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   g.index = flat.index; g.setAttribute('position', flat.attributes.position); g.setAttribute('uv', flat.attributes.uv);
@@ -247,14 +247,13 @@ function makeTraces(n: number) {
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `attribute vec4 aPlace, aMore; attribute vec3 aTint; varying vec2 vUv; varying vec4 vMore; varying vec3 vTint;
-      void main() { vUv = uv * 2.0 - 1.0; vMore = aMore; vTint = aTint; float c = cos(aPlace.w), s = sin(aPlace.w); vec2 p = position.xz * aPlace.z * (aMore.x > 0.5 ? vec2(0.55, 1.0) : vec2(1.0)); gl_Position = projectionMatrix * modelViewMatrix * vec4(aPlace.x + p.x * c + p.y * s, 0.02, aPlace.y - p.x * s + p.y * c, 1.0); }`,
+      void main() { vUv = uv * 2.0 - 1.0; vMore = aMore; vTint = aTint; float c = cos(aPlace.w), s = sin(aPlace.w); vec2 p = position.xz * aPlace.z * (aMore.x > 0.5 ? vec2(0.8, 1.0) : vec2(1.0)); gl_Position = projectionMatrix * modelViewMatrix * vec4(aPlace.x + p.x * c + p.y * s, 0.02, aPlace.y - p.x * s + p.y * c, 1.0); }`,
     fragmentShader: `varying vec2 vUv; varying vec4 vMore; varying vec3 vTint;
       void main() { float a;
         if (vMore.x < 0.5) { float r = length(vUv), wave = 0.5 + 0.5 * cos((r - 0.86) * 26.0); a = wave * wave * smoothstep(0.98, 0.84, r) * smoothstep(0.25, 0.9, r); }
-        else { // the head is at the far end, the tail beats
-          float y = vUv.y, x = vUv.x - sin(y * 2.6 - vMore.z) * 0.16 * (0.75 - y) * 0.6, half_ = 0.30 * sqrt(max(0.0, 1.0 - pow((y - 0.22) / 0.62, 2.0)));
-          float body = smoothstep(0.10, -0.12, abs(x) - half_), tail = smoothstep(0.08, -0.05, abs(x) - (-0.36 - y) * 0.75) * step(y, -0.34) * smoothstep(-0.86, -0.7, y);
-          a = max(body, tail * 0.7) * 0.8 + exp(-dot(vUv * vec2(1.5, 1.0), vUv * vec2(1.5, 1.0)) * 4.0) * 0.3; a *= smoothstep(1.0, 0.8, length(vUv)); }
+        else { // two long lines that open behind the bird, and small waves between them
+          float back = clamp((1.0 - vUv.y) * 0.5, 0.0, 1.0), x = abs(vUv.x), arm = 0.05 + back * 0.80, d = (x - arm) / (0.035 + back * 0.09);
+          a = (exp(-d * d) + 0.30 * step(x, arm) * (0.5 + 0.5 * sin(back * 34.0 - vMore.z))) * pow(1.0 - back, 1.6) * smoothstep(0.0, 0.10, back) * smoothstep(1.0, 0.9, x); }
         gl_FragColor = vec4(vTint * a * vMore.y, 1.0);
         #include <colorspace_fragment>
       }`,
@@ -269,68 +268,85 @@ function makeTraces(n: number) {
   };
 }
 
-/** One of the water people, drawn with some thousand fine threads of light that fade out at their ends: a long robe that runs
- *  into the water, hair and veil in the evening wind, the head bowed to listen. No face and no arms: they are mist. */
-function figure(seed: number, bow: number) {
-  const W = 512, H = 768, c = document.createElement('canvas'), g = c.getContext('2d')!;
-  c.width = W; c.height = H;
-  let n = seed;
-  const r = () => rnd(n++ * 0.731 + seed), X = (x: number) => W * (0.64 + x * 1.4), Y = (y: number) => H * (0.985 - y * 0.95);
-  g.globalCompositeOperation = 'lighter';
-  /** A thread through points: it begins softly and is gone before its end. */
-  const flow = (p: [number, number][], wide: number, light: number, end = 1) => {
-    const q = p[p.length - 1], s = g.createLinearGradient(X(p[0][0]), Y(p[0][1]), X(q[0]), Y(q[1]));
-    s.addColorStop(0, 'rgba(255,255,255,0)'); s.addColorStop(0.07, `rgba(255,255,255,${light})`); s.addColorStop(0.45 * end, `rgba(255,255,255,${light * 0.7})`); s.addColorStop(end, 'rgba(255,255,255,0)');
-    g.strokeStyle = s; g.lineWidth = wide; g.beginPath(); g.moveTo(X(p[0][0]), Y(p[0][1]));
-    for (let k = 1; k < p.length - 1; k++) { const e = k === p.length - 2 ? p[k + 1] : [(p[k][0] + p[k + 1][0]) / 2, (p[k][1] + p[k + 1][1]) / 2]; g.quadraticCurveTo(X(p[k][0]), Y(p[k][1]), X(e[0]), Y(e[1])); }
-    g.stroke();
-  };
-  const glow = (x: number, y: number, rx: number, ry: number, turn: number, light: number) => { g.save(); g.translate(X(x), Y(y)); g.rotate(turn); g.scale(rx * H, ry * H); const s = g.createRadialGradient(0, 0, 0, 0, 0, 1); s.addColorStop(0, `rgba(255,255,255,${light})`); s.addColorStop(0.55, `rgba(255,255,255,${light * 0.7})`); s.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = s; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore(); };
-  const hx = 0.012 + bow * 0.026, hy = 0.884 - bow * 0.016;
-  glow(-0.01, 0.62, 0.075, 0.26, 0.04, 0.10); // a breath of mist inside the robe
-  // The robe falls in folds: many threads lie close together, with air between
-  for (let k = 0; k < 520; k++) {
-    const fold = Math.floor(r() * 15) / 14, t = clamp(fold + (r() - 0.5) * 0.075), b = (1 - t) ** 2, w = (r() - 0.5) * 0.02;
-    flow([[-0.026 + t * 0.040, 0.835], [-0.052 + t * 0.082, 0.785], [-0.046 + t * 0.078, 0.66], [-0.056 + t * 0.098, 0.50], [-0.090 - b * 0.05 + t * 0.165 + w, 0.28], [-0.135 - b * 0.17 + t * 0.225 + w, 0.10], [-0.17 - b * 0.25 + t * 0.30 + w, 0.0]], 0.7 + r() * 1.2, 0.010 + r() ** 5 * 0.16, 0.6 + r() * 0.4);
-  }
-  glow(hx, hy, 0.024, 0.034, 0.25 + bow * 0.35, 0.55);
-  for (let k = 0; k < 40; k++) { const t = r(); flow([[hx - 0.012 + t * 0.018, hy], [-0.010 + t * 0.018, 0.84], [-0.030 + t * 0.050, 0.79], [-0.04 + t * 0.07, 0.70]], 1.3, 0.09); }
-  // Hair and veil: from the crown over the back, and far away with the wind
-  for (let k = 0; k < 520; k++) {
-    const t = r(), s = Math.floor(r() * 11) / 10 + (r() - 0.5) * 0.06, w = (r() - 0.5) * 0.016, wave = Math.sin(s * 9 + seed) * 0.018;
-    flow([[hx + 0.016 - t * 0.026, hy + 0.030 - t * 0.003], [hx - 0.024 - t * 0.010, hy + 0.027 - t * 0.02], [hx - 0.044 - s * 0.016, hy - 0.045], [-0.066 - s * 0.045 + w, 0.745 - (1 - s) * 0.05], [-0.105 - s * 0.10 + w, 0.62 + s * 0.05 + wave], [-0.150 - s * 0.16 + w, 0.50 + s * 0.13 - wave], [-0.175 - s * 0.24, 0.36 + s * 0.27 + wave]], 0.6 + r() * 1.0, 0.010 + r() ** 5 * 0.17, 0.35 + r() * 0.65);
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4;
-  return t;
+/** What people have built on the far shore: a red sauna with smoke from its chimney, a jetty with a rowing boat, and candle lights here and there.
+ *  It hangs where the islands of the painting hang, all in one draw. */
+const LAMPS: [number, number][] = [[-0.505, -0.028], [0.245, -0.030], [-0.335, -0.039], [0.615, -0.035], [-0.655, -0.052], [0.205, -0.031], [-0.455, -0.028], [0.545, -0.035]];
+function makeShoreLife(waves: THREE.Texture) {
+  const u = { uWaves: { value: waves }, uTime: { value: 0 }, uShow: { value: 0 }, uGrow: { value: 1 }, uBar: { value: 0 }, uBeat: { value: 0 } };
+  const patch = (x0: number, y0: number, x1: number, y1: number, x: number, y: number, kind: number) => { const g = new THREE.PlaneGeometry(x1 - x0, y1 - y0).translate((x0 + x1) / 2, (y0 + y1) / 2, 0), n = Array.from({ length: 4 }, () => [x, y, kind]).flat(); g.deleteAttribute('normal'); g.deleteAttribute('uv'); return g.setAttribute('aAt', new THREE.Float32BufferAttribute(n, 3)); };
+  const mesh = new THREE.Mesh(mergeGeometries([patch(-9, -7, 14, 7, 0.355, -0.041, 0), patch(-2, 7, 7, 18, 0.355, -0.041, 0), ...LAMPS.map(([x, y], k) => patch(-2, -5, 2, 2.6, x, y, k + 1))])!, new THREE.ShaderMaterial({
+    uniforms: u, transparent: true, depthWrite: false,
+    vertexShader: `attribute vec3 aAt; uniform float uGrow; varying vec2 vP; varying float vKind; void main() { vP = position.xy; vKind = aAt.z; vec2 a = (aAt.xy + position.xy * 0.01) * uGrow; float r = sqrt(1.0 - a.y * a.y);
+      gl_Position = projectionMatrix * viewMatrix * vec4(cameraPosition + vec3(sin(a.x) * r, a.y, -cos(a.x) * r) * 199.0, 1.0); }`,
+    fragmentShader: `uniform sampler2D uWaves; uniform float uTime, uShow, uBar, uBeat; varying vec2 vP; varying float vKind;
+      float w; // as wide as one point of the screen
+      float box(vec2 p, vec2 a, vec2 b) { vec2 q = smoothstep(a - w, a + w, p) * smoothstep(b + w, b - w, p); return q.x * q.y; }
+      vec4 things(vec2 p) {
+        vec4 c = vec4(0.0); float a;
+        #define LAY(k, much) a = much; c = vec4(mix(c.rgb, k, a), max(c.a, a))
+        float land = 0.75 * sqrt(max(0.0, 1.0 - pow((p.x + 1.2) / 7.6, 2.0))) * (0.8 + 0.5 * texture2D(uWaves, vec2(p.x * 0.05, 0.3)).r);
+        LAY(vec3(0.055, 0.030, 0.050), smoothstep(land + w, land - w, p.y) * step(abs(p.x + 1.2), 7.6) * step(-0.2, p.y));
+        // The jetty on its posts, and the boat beside it
+        LAY(vec3(0.10, 0.045, 0.05), box(vec2(mod(p.x, 1.5), p.y), vec2(0.6, -0.2), vec2(0.85, 0.7)) * box(p, vec2(3.4, -1.0), vec2(9.2, 2.0)));
+        LAY(mix(vec3(0.20, 0.09, 0.08), vec3(0.62, 0.27, 0.15), smoothstep(0.65, 0.95, p.y)), box(p, vec2(2.6, 0.62), vec2(9.4, 0.98)));
+        vec2 b = p - vec2(11.7, 0.10 + 0.06 * sin(uTime * 1.3)); float e = b.x / 2.0, rim = 0.62 + 0.42 * e * e, keel = -0.15 + 0.75 * pow(abs(e), 3.0);
+        LAY(mix(vec3(0.16, 0.055, 0.05), vec3(0.72, 0.30, 0.13), smoothstep(rim - 0.30, rim - 0.12, b.y)), step(abs(e), 1.0) * smoothstep(rim + w, rim - w, b.y) * smoothstep(keel - w, keel + w, b.y));
+        // The sauna: red logs, white corners, a dark roof
+        LAY(vec3(0.17, 0.09, 0.09), box(p, vec2(1.0, 4.6), vec2(1.75, 6.5)));
+        LAY(vec3(0.50, 0.050, 0.030) * (0.78 + 0.30 * smoothstep(0.1, 0.4, fract(p.y * 2.2))), box(p, vec2(-3.4, 0.45), vec2(2.7, 3.7)));
+        LAY(vec3(0.80, 0.50, 0.38), box(vec2(abs(p.x + 0.35), p.y), vec2(2.78, 0.45), vec2(3.05, 3.7)));
+        LAY(vec3(0.80, 0.50, 0.38), box(p, vec2(-2.45, 1.45), vec2(-0.55, 3.0)) + box(p, vec2(0.35, 0.45), vec2(1.75, 3.0)));
+        LAY(vec3(1.0, 0.60, 0.17) * (0.92 + 0.10 * uBeat), box(vec2(abs(p.x + 1.5), abs(p.y - 2.22)), vec2(0.08, 0.06), vec2(0.72, 0.58)));
+        LAY(vec3(0.24, 0.035, 0.03), box(p, vec2(0.55, 0.45), vec2(1.55, 2.8)));
+        float up = (p.y - 3.45) / 1.75, half_ = 3.75 - up * 0.75;
+        LAY(mix(vec3(0.085, 0.04, 0.065), vec3(0.42, 0.16, 0.14), smoothstep(0.80, 1.0, up)), smoothstep(half_ + w, half_ - w, abs(p.x + 0.35)) * box(p, vec2(-9.0, 3.45), vec2(9.0, 5.2)));
+        return c;
+      }
+      void main() {
+        w = fwidth(vP.x) * 0.6; vec4 c;
+        if (vKind < 0.5) {
+          vec2 p = vP; float under = step(p.y, 0.0);
+          if (under > 0.5) p = vec2(p.x + (texture2D(uWaves, vec2(p.x * 0.03, p.y * 0.21 + uTime * 0.03)).r - 0.5) * (0.5 - p.y * 0.30), -p.y * 1.05);
+          c = things(p); c.a *= mix(1.0, 0.62 * smoothstep(6.5, 0.0, p.y), under);
+          // Smoke rises straight up in the still evening, and leans a little when it is high
+          float h = p.y - 6.4, x = p.x - 1.38 - 0.018 * h * h - (texture2D(uWaves, vec2(0.2, h * 0.018 - uTime * 0.012)).g - 0.5) * h * 0.55, wide = 0.32 + h * 0.13, m = texture2D(uWaves, vec2(x * 0.045, h * 0.03 - uTime * 0.022)).b;
+          float s = (1.0 - under) * smoothstep(0.0, 0.5, h) * smoothstep(12.0, 2.0, h) * exp(-x * x / (wide * wide)) * smoothstep(0.15, 0.70, m) * 0.85;
+          c = vec4(mix(c.rgb * c.a, vec3(1.0, 0.62, 0.52), s) / max(0.001, mix(c.a, 1.0, s)), mix(c.a, 1.0, s));
+          vec2 g = (vP - vec2(-1.5, 2.2)) * vec2(1.0, 1.2); float glow = 0.42 * exp(-dot(g, g) * 0.16) * (0.9 + 0.2 * uBeat);
+          c = vec4(mix(c.rgb, vec3(1.0, 0.55, 0.18), glow * 0.6), max(c.a, glow * 0.7));
+        } else {
+          // A candle, and its long trembling picture in the water
+          float on = smoothstep(7.0 + vKind * 1.9, 8.5 + vKind * 1.9, uBar), d = length(vP - vec2(0.0, 0.55)), y = -vP.y, x = vP.x + (texture2D(uWaves, vec2(vKind * 0.3, vP.y * 0.16 + uTime * 0.04)).r - 0.5) * 1.1 * step(0.0, y);
+          float a = smoothstep(0.34, 0.16, d) + 0.55 * exp(-d * d * 1.7) + step(0.0, y) * exp(-x * x * 9.0) * exp(-y * 0.55) * 0.75;
+          c = vec4(mix(vec3(1.0, 0.50, 0.14), vec3(1.0, 0.86, 0.52), smoothstep(0.5, 0.1, d)), min(1.0, a) * on * (0.88 + 0.10 * sin(uTime * 2.3 + vKind * 5.0) + 0.12 * uBeat) * smoothstep(2.0, 1.5, abs(vP.x)) * smoothstep(5.0, 3.5, y));
+        }
+        gl_FragColor = vec4(c.rgb, c.a * uShow);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  mesh.frustumCulled = false; mesh.renderOrder = 0.61;
+  return { mesh, u };
 }
-function makePeople(waves: THREE.Texture) {
-  const u = { uTime: { value: 0 }, uLight: { value: 0 }, uWaves: { value: waves } }, looks = [figure(3, 0.5), figure(71, 1)];
-  const both = mergeGeometries([new THREE.PlaneGeometry(0.667, 1).translate(0, 0.5, 0), new THREE.PlaneGeometry(0.667, 1).scale(1, -0.8, 1).translate(0, -0.4, 0)])!; // and her mirror picture
-  const near = [[0, -23, -52, 21, 17], [1, 24, -54, 23, 18.5], [1, -36, -70, 18, 20.5], [0, 38, -72, 19, 21.5], [0, -14.5, -78, 13, 23], [1, 17, -80, 13, 24]].map(([look, x, z, tall, comes], k) => {
-    const m = new THREE.Mesh(both, new THREE.ShaderMaterial({
-      uniforms: { ...u, uMap: { value: looks[look] }, uUp: { value: 0 }, uSeed: { value: k * 3.7 }, uFar: { value: clamp((-z - 50) / 40) } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      vertexShader: 'varying vec2 vUv; varying float vY; void main() { vUv = uv; vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `uniform sampler2D uMap, uWaves; uniform float uTime, uLight, uUp, uSeed, uFar; varying vec2 vUv; varying float vY;
-        void main() {
-          float under = step(vY, 0.0), loose = smoothstep(0.75, 0.0, vUv.y); vec2 p = vUv;
-          p.x += sin(vUv.y * 9.0 - uTime * 0.8 + uSeed) * 0.010 * loose + under * sin(vUv.y * 120.0 + uTime * 2.0) * 0.006;
-          float grown = 1.0 - uUp; p.y += grown * 0.55; if (p.y > 0.995) discard;
-          float a = texture2D(uMap, p).r, run = texture2D(uWaves, vec2(p.x * 0.9 + uSeed, p.y * 0.35 + uTime * 0.022)).r;
-          if (a < 0.01) discard;
-          a = 1.0 - exp(-a * 1.6);
-          vec3 c = mix(vec3(0.16, 0.62, 0.70), vec3(0.78, 0.46, 0.66), smoothstep(0.10, 0.62, p.y + (run - 0.5) * 0.3)); // sea green below, rose where the evening touches her, gold on the hair
-          c = mix(c, vec3(1.0, 0.72, 0.46), smoothstep(0.66, 0.94, p.y) * 0.75) * (0.60 + 0.50 * a) * (0.72 + 0.5 * smoothstep(0.4, 0.7, run) + 0.16 * uLight);
-          c = mix(min(c, vec3(0.98, 0.86, 0.80)), vec3(0.95, 0.42, 0.28), uFar * 0.35);
-          a *= smoothstep(0.0, 0.10, vUv.y + under * 0.06) * smoothstep(0.0, 0.6, uUp) * mix(1.0, 0.30 * smoothstep(0.8, 0.1, vUv.y), under) * (0.92 - 0.22 * uFar);
-          gl_FragColor = vec4(c, a);
-          #include <colorspace_fragment>
-        }`,
-    }));
-    m.position.set(x, 0, z); m.scale.set(x < 0 ? tall : -tall, tall, tall); m.renderOrder = 0.65 - k * 0.001; m.frustumCulled = false;
-    return { m, x, z, tall, comes };
-  });
-  return { near, u };
+
+/** Sparks of evening sun on the water. They pass by with the lake. At the high point there are many more, and they rise and dance. */
+function makeSparks(n: number) {
+  const u = { uTime: { value: 0 }, uDrift: { value: 0 }, uMuch: { value: 0 }, uHigh: { value: 0 }, uBoom: { value: 0 }, uShore: { value: new THREE.Vector2() }, uTall: { value: 720 } }, g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, k) => rnd(k * 1.31 + 400)), 3));
+  const mesh = new THREE.Points(g, new THREE.ShaderMaterial({
+    uniforms: u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `uniform float uTime, uDrift, uMuch, uHigh, uBoom, uTall; uniform vec2 uShore; varying float vA; varying vec3 vC;
+      void main() { vec3 s = position; float own = fract(s.x * 71.0 + s.y * 13.0), z = -84.0 + mod(s.y * 92.0 + uDrift, 92.0), x = (s.x < 0.5 ? -1.0 : 1.0) * (6.5 + pow(abs(s.x * 2.0 - 1.0), 1.25) * 48.0);
+        float up = uHigh * own * own * 3.4 * (0.75 + 0.25 * sin(uTime * 1.1 + own * 40.0));
+        vec4 e = modelViewMatrix * vec4(x + sin(uTime * 0.7 + own * 30.0) * up * 0.2, 0.10 + up, z, 1.0); gl_Position = projectionMatrix * e;
+        float blink = pow(0.5 + 0.5 * sin(uTime * (1.2 + own * 1.6) + own * 90.0), 5.0);
+        vA = step(s.z, uMuch) * blink * (0.75 + 0.35 * uBoom) * smoothstep(-84.0, -66.0, z) * smoothstep(uShore.x + 2.0, uShore.x - 8.0, z) * smoothstep(uShore.y + 9.0, uShore.y + 20.0, z);
+        vC = mix(vec3(1.0, 0.56, 0.22), vec3(1.0, 0.84, 0.62), own); gl_PointSize = vA < 0.01 ? 0.0 : clamp((0.45 + 0.5 * own) * uTall / -e.z, 4.0, uTall * 0.05); }`,
+    fragmentShader: `varying float vA; varying vec3 vC; void main() { vec2 p = abs(gl_PointCoord * 2.0 - 1.0); float d = length(p), a = exp(-d * d * 22.0) + 0.6 * smoothstep(1.0, 0.0, d) * exp(-min(p.x, p.y) * 22.0); gl_FragColor = vec4(vC * a * vA, 1.0);
+      #include <colorspace_fragment>
+    }`,
+  }));
+  mesh.frustumCulled = false; mesh.renderOrder = 1.1;
+  return { mesh, u };
 }
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -338,7 +354,7 @@ const petals = (x: number, y: number, z: number, s: number) => [0, 1].flatMap(ri
 const together = (all: THREE.BufferGeometry[]) => mergeGeometries(all.map(g => { const s = g.index ? g.toNonIndexed() : g; s.deleteAttribute('uv'); return s; }))!;
 /** A perch that leaps, the fish of every Finnish lake: a high back with dark bars, a spiny fin on it, and red fins below. The head looks to -z. */
 function makeLeaper() {
-  const c = (x: string) => new THREE.Color(x), back = c('#4f6a3c'), side = c('#c9b45a'), belly = c('#fbeed2'), bar = c('#26382c'), red = c('#f0602c'), spine = c('#7d8a5c'), col = c('#000000');
+  const c = (x: string) => new THREE.Color(x), back = c('#7f9a52'), side = c('#ecd272'), belly = c('#fff6e0'), bar = c('#40583c'), red = c('#ff7038'), spine = c('#a8b478'), col = c('#000000');
   const body = new THREE.SphereGeometry(1, 12, 24).rotateX(Math.PI / 2), p = body.attributes.position, tint = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i), slim = z > 0 ? 1 - 0.3 * z : 1 - 0.3 * z * z, up = y > 0 ? 0.37 - 0.05 * z : 0.27; // highest just behind the head
@@ -354,38 +370,82 @@ function makeLeaper() {
     fin(red, [[0, 0.05, 0.86], [0, 0.31, 1.32], [0, 0, 1.16], [0, -0.05, 0.86], [0, 0.05, 0.86], [0, 0, 1.16], [0, -0.05, 0.86], [0, 0, 1.16], [0, -0.31, 1.3]]), ...[-1, 1].flatMap(pair).map(g => g.attributes.color ? g : g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(0.012), 3)))]);
 }
 
+// The birds of the lake, the head towards -z and the water at y = 0
+type Tone = (x: number, y: number, z: number) => string;
+const COL = new THREE.Color();
+const tinted = (g: THREE.BufferGeometry, tone: Tone) => { const p = g.attributes.position; return g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: p.count }, (_, i) => COL.set(tone(p.getX(i), p.getY(i), p.getZ(i))).toArray()).flat(), 3)); };
+const egg = (rx: number, ry: number, rz: number, y: number, z: number, tone: Tone, fine = 10) => { const g = new THREE.SphereGeometry(1, fine, Math.round(fine * 0.75)).rotateX(Math.PI / 2).scale(rx, ry, rz); return tinted(g.translate(0, y, z), tone); };
+/** The body lies low in the water and runs up into a pointed tail. */
+const hull = (rx: number, ry: number, rz: number, y: number, tail: number, tone: Tone, fine = 14) => {
+  const g = new THREE.SphereGeometry(1, fine, Math.round(fine * 0.75)).rotateX(Math.PI / 2), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const z = p.getZ(i), t = Math.max(0, z); p.setXYZ(i, p.getX(i) * rx * (1 - 0.35 * t * t), y + p.getY(i) * ry * (1 - 0.3 * t) + t ** 3 * tail, z * rz * (1 + 0.12 * t)); }
+  g.computeVertexNormals();
+  return tinted(g, tone);
+};
+const neck = (pts: number[][], from: number, to: number, tone: Tone) => {
+  const line = new THREE.CatmullRomCurve3(pts.map(q => v(q[0], q[1], q[2]))), g = new THREE.TubeGeometry(line, 7, 1, 9), p = g.attributes.position, o = v(0, 0, 0);
+  for (let i = 0; i < p.count; i++) { const t = Math.floor(i / 10) / 7, k = from + (to - from) * t; line.getPointAt(t, o); p.setXYZ(i, o.x + (p.getX(i) - o.x) * k, o.y + (p.getY(i) - o.y) * k, o.z + (p.getZ(i) - o.z) * k); }
+  return tinted(g, tone);
+};
+const bill = (r: number, long: number, y: number, z: number, c: string) => tinted(new THREE.ConeGeometry(r, long, 6).rotateX(-Math.PI / 2 - 0.08).translate(0, y, z - long / 2), () => c);
+const eyes = (x: number, y: number, z: number, r: number, c: string) => [-1, 1].flatMap(s => [tinted(new THREE.SphereGeometry(r, 7, 5).translate(s * x, y, z), () => c), tinted(new THREE.SphereGeometry(r * 0.55, 6, 4).translate(s * (x + r * 0.62), y, z - r * 0.2), () => '#120d14')]);
+export const LIFE = {
+  /** Kuikka, the black throated loon: silver head, black throat, and white windows on a black back. */
+  LOON: together([
+    hull(0.36, 0.3, 1, 0.1, 0.12, (x, y, z) => (y < 0.12 || z < -0.72 ? '#fff4e6' : y > 0.17 && z > -0.55 && z < 0.42 && Math.abs(x) > 0.13 && Math.sin(z * 24) > 0.25 ? '#fbf3ea' : '#2b2a38'), 20),
+    neck([[0, 0.16, -0.72], [0, 0.42, -0.86], [0, 0.7, -0.82], [0, 0.9, -0.86]], 0.2, 0.125, (x, y, z) => (y < 0.34 ? '#fff4e6' : z < -0.88 && y < 0.8 ? '#23202e' : Math.abs(x) > 0.08 && y < 0.62 ? '#efe6e2' : '#a9a6b4')),
+    egg(0.135, 0.14, 0.2, 0.95, -0.92, (_, y) => (y < 0.88 ? '#6a6675' : '#bcb8c4')), bill(0.045, 0.34, 0.93, -1.07, '#2c2a36'), ...eyes(0.108, 0.985, -0.99, 0.036, '#c8442c')]),
+  /** Telkkä, the common goldeneye, a mother: a round brown head, a white collar, golden eyes. */
+  DUCK: together([
+    hull(0.36, 0.33, 0.74, 0.14, 0.16, (x, y, z) => (z < -0.5 ? '#efe4dc' : Math.abs(x) > 0.25 && y > 0.1 && y < 0.3 && z > -0.1 && z < 0.4 ? '#fff6ea' : y > 0.34 ? '#75707e' : '#a49ca4')),
+    neck([[0, 0.24, -0.46], [0, 0.44, -0.54], [0, 0.6, -0.55]], 0.2, 0.15, (_, y) => (y < 0.46 ? '#fff6ea' : '#8a4d30')),
+    egg(0.2, 0.21, 0.235, 0.72, -0.58, (_, y) => (y < 0.62 ? '#7a4128' : '#9c5a38')), bill(0.075, 0.24, 0.67, -0.76, '#4a4048'), ...eyes(0.16, 0.76, -0.68, 0.045, '#ffd23e')]),
+  /** A young one in its down. */
+  CHICK: together([
+    hull(0.24, 0.24, 0.38, 0.1, 0.1, (_, y) => (y < 0.12 ? '#fbeacb' : '#a8805c'), 10), egg(0.165, 0.165, 0.175, 0.42, -0.27, (x, y) => (y < 0.4 && Math.abs(x) > 0.06 ? '#fff2d8' : '#8d6546'), 8), bill(0.045, 0.13, 0.39, -0.41, '#55423c'), ...eyes(0.125, 0.455, -0.36, 0.03, '#1c1418')]),
+  /** Sudenkorento, a dragonfly: blue as the evening, with four wings like glass. */
+  FLY: together([
+    egg(0.075, 0.075, 0.13, 0, -0.16, () => '#3f9fd0', 8), egg(0.032, 0.032, 0.42, 0, 0.32, (_x, _y, z) => (Math.sin(z * 30) > 0.2 ? '#57c4e4' : '#2a6fa8'), 8), egg(0.1, 0.075, 0.07, 0.02, -0.31, () => '#7fe0d0', 8),
+    ...[-1, 1].flatMap(s => [-0.2, -0.05].map((z, k) => { const a: [number, number, number][] = [[0, 0.04, z], [s * 0.36, 0.1, z - 0.1 + k * 0.1], [s * 0.72, 0.16, z - 0.09 + k * 0.17], [s * 0.7, 0.15, z + 0.04 + k * 0.17], [s * 0.34, 0.1, z + 0.09 + k * 0.1]], g = new THREE.BufferGeometry().setFromPoints([0, 1, 2, 0, 2, 3, 0, 3, 4].map(i => v(...a[i]))); g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: 9 }, () => [0, 1, 0]).flat(), 3)); return tinted(g, () => '#ffeedd'); }))]),
+};
+/** Where a bird is, bar by bar: from far ahead she comes nearer, because she swims more slowly than one walks, and at the end she is passed. */
+const along = (keys: number[][], bar: number) => { let k = 1; while (k < keys.length - 1 && bar > keys[k][0]) k++; const [a, y] = keys[k - 1], [b, z] = keys[k]; return y + (z - y) * (bar - a) / (b - a); };
+const LOONS = [[3, -88], [13, -38], [31, -20], [34.5, 6]], DUCKS = [[8, -88], [18, -32], [30.5, -19], [34, 7]];
+
 const LILY_PAD = (() => { const s = new THREE.Shape(); s.moveTo(0, 0); s.absarc(0, 0, 1, 0.22, 6.06, false); s.lineTo(0, 0); return new THREE.ShapeGeometry(s, 20).rotateX(-Math.PI / 2); })();
 const ROSE = new THREE.Color('#ffb08a'), FISH = ['#2fd6c4', '#59b4ff', '#ffb066', '#c08cff'].map(c => new THREE.Color(c)), LIGHT = ['#ffd9c4', '#9fe8e0', '#d9b8ff', '#ffc6d8'].map(c => new THREE.Color(c));
 
 export function makeLake(): Scene {
-  const group = new THREE.Group(), painting = makePainting(), waves = ripples(), behind = hang(painting.far, LOW, HIGH, -9, waves, false), front = hang(painting.near, NEAR_LOW, NEAR_HIGH, 0.6, waves, true), water = makeWater(painting.far, waves), traces = makeTraces(80), people = makePeople(waves);
-  group.add(behind.mesh, front.mesh, water.mesh, traces.mesh, ...people.near.map(p => p.m));
+  const group = new THREE.Group(), painting = makePainting(), waves = ripples(), behind = hang(painting.far, LOW, HIGH, -9, waves, false), front = hang(painting.near, NEAR_LOW, NEAR_HIGH, 0.6, waves, true), water = makeWater(painting.far, waves), traces = makeTraces(48), shore = makeShoreLife(waves), sparks = makeSparks(360);
+  group.add(behind.mesh, front.mesh, water.mesh, traces.mesh, shore.mesh, sparks.mesh);
   behind.mesh.onBeforeRender = r => { if (painting.left()) painting.work(r as THREE.WebGLRenderer, 1); };
   const dummy = new THREE.Object3D(), tone = new THREE.Color();
   dummy.rotation.order = 'YXZ';
   const many = (g: THREE.BufferGeometry, m: THREE.Material, n: number, order: number) => { const p = new THREE.InstancedMesh(g, m, n); p.frustumCulled = false; p.renderOrder = order; group.add(p); return p; };
-  const PADS = 110, BLOOMS = 28, PERCH = 8;
+  const PADS = 110, BLOOMS = 28, PERCH = 8, FLIES = 7;
   const pads = many(LILY_PAD, new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#0c1f22', transparent: true, depthWrite: false }), PADS, 0.8);
   const blooms = many(together(petals(0, 0.06, 0, 1)), new THREE.MeshLambertMaterial({ color: '#f3b6c6', emissive: '#6a2f48' }), BLOOMS, 1);
-  const perch = many(makeLeaper(), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#2c2436', side: THREE.DoubleSide }), PERCH, 1);
+  const perch = many(makeLeaper(), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#4e4038', side: THREE.DoubleSide }), PERCH, 1);
+  const feathers = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#33262c' }), loons = many(LIFE.LOON, feathers, 2, 1), ducks = many(LIFE.DUCK, feathers, 1, 1), chicks = many(LIFE.CHICK, feathers, 7, 1);
+  const flies = many(LIFE.FLY, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#3a3a44', side: THREE.DoubleSide }), FLIES, 1);
   for (let k = 0; k < PADS; k++) pads.setColorAt(k, tone.set('#2f6a58').lerp(new THREE.Color(k % 5 ? '#4d8f62' : '#a86a58'), rnd(k + 3) * 0.8));
   for (let k = 0; k < PERCH; k++) perch.setColorAt(k, tone.set('#ffffff').lerp(FISH[k % FISH.length], 0.12));
 
   type Ring = { x: number; far: number; age: number; size: number; light: number; c: THREE.Color };
-  let rings: Ring[] = [], drift = 0, before = 0, near = 0, first = true; // near: how much of the lake is under her feet
+  let rings: Ring[] = [], drift = 0, before = 0, near = 0, nod = 0, dived = 0, first = true; // near: how much of the lake is under her feet
   const ring = (x: number, z: number, size: number, light: number, c: THREE.Color) => { if (rings.length < 24) rings.push({ x, far: z - drift, age: 0, size, light, c }); };
   const wasUp = Array<number>(PERCH).fill(0);
   return {
     group,
     // The answer to a string opens outside the way, so nothing lies between her and the next notes
-    played(lane) { if (group.visible && near > 0.5) { const s = lane === 2 ? (rings.length % 2 ? 1 : -1) : Math.sign(lane - 2); ring(s * (11 + rnd(drift + lane) * 9), -10 - rnd(drift * 1.7) * 22, 9, 0.5, LIGHT[lane % 4]); } },
+    played(lane) { if (group.visible && near > 0.5) { nod = 1; const s = lane === 2 ? (rings.length % 2 ? 1 : -1) : Math.sign(lane - 2); ring(s * (11 + rnd(drift + lane) * 9), -10 - rnd(drift * 1.7) * 22, 9, 0.5, LIGHT[lane % 4]); } },
     draw({ at, seconds, dt, boom, soft, zOf }) {
       const seen = at > FROM - 10 && at < TO + 5, bar = at - FROM;
       group.visible = seen || painting.left() > 0 || first;
       if (!group.visible) return;
       const show = seen ? smooth(-7, 1, bar) * (1 - smooth(BARS - 3, BARS + 2.5, bar)) : 0;
       behind.mesh.visible = true;
-      for (const m of [front.mesh, water.mesh, traces.mesh, pads, blooms, perch, ...people.near.map(p => p.m)]) m.visible = seen || first; // in the very first picture everything is there once, so nothing has to be prepared later
+      for (const m of [front.mesh, water.mesh, traces.mesh, pads, blooms, perch, shore.mesh, sparks.mesh, loons, ducks, chicks, flies]) m.visible = seen || first; // in the very first picture everything is there once, so nothing has to be prepared later
       first = false;
       behind.u.uShow.value = front.u.uShow.value = show; behind.u.uTime.value = seconds;
       behind.u.uGrow.value = 1; front.u.uGrow.value = 0.94 + 0.30 * smooth(-8, BARS + 4, bar);
@@ -409,11 +469,34 @@ export function makeLake(): Scene {
       pads.instanceMatrix.needsUpdate = blooms.instanceMatrix.needsUpdate = true;
 
       traces.clear();
-      // Shoals of light swim with her under the surface
-      for (let k = 0; k < 48 && alive > 0.01; k++) {
-        const shoal = k % 6, s = shoal % 2 ? 1 : -1, a = rnd(k + 200) * 6.283, t = seconds * (0.1 + shoal * 0.013) + shoal * 1.9, x = s * (10.4 + shoal * 1.6 + Math.sin(t) * 2.8) + Math.cos(a) * 1.7, z = -7 - shoal * 5.5 + Math.sin(t * 1.7) * 5 + Math.sin(a) * 3.4, turn = -Math.cos(t) * s * 0.55 + Math.sin(seconds + k) * 0.08;
-        traces.put(1, x, z, 1.25 + rnd(k + 7) * 0.8, turn, (0.26 + 0.16 * high) * alive * calm * inside(z), seconds * (6 + rnd(k) * 3) + k, FISH[shoal % 4]);
+      nod = Math.max(0, nod - step * 2.2);
+      // The birds swim along in a soft line, the young ones in the wake of the old. behind: how many bars later one comes by
+      const swim = (m: THREE.InstancedMesh, n: number, keys: number[][], x0: number, behind: number, aside: number, size: number, seed: number, down = 0) => {
+        const way = (b: number) => x0 + Math.sign(x0) * 3.6 * Math.sin(b * 0.62 + seed), b = bar - behind, x = way(b) + aside, z = along(keys, b) + behind * LONG, e = 0.3, turn = Math.atan2(-(way(b + e) - way(b - e)), LONG * 2 * e - (along(keys, b + e) - along(keys, b - e)));
+        const on = bar > keys[0][0] && bar < BARS - 1 && z < 9, lively = nod * Math.sin((1 - nod) * Math.PI) * 0.16 * calm;
+        dummy.position.set(x, Math.sin(seconds * 1.7 + behind * 9 + seed) * 0.035 * size + lively * size - down * 1.5 * size, z); dummy.rotation.set(Math.sin(seconds * 1.3 + behind * 7) * 0.03 + lively * 0.8 - Math.min(1, down * 3) * 0.7, turn, 0); dummy.scale.setScalar(on ? size : 0.0001); dummy.updateMatrix(); m.setMatrixAt(n, dummy.matrix);
+        if (on && down < 0.3) { const long = size * 3.6; traces.put(1, x + Math.sin(turn) * long * 0.42, z + Math.cos(turn) * long * 0.42, long, turn, 0.34 * calm * here * smooth(-80, -55, z) * (1 - down * 3), seconds * 4, ROSE); }
+        return [x, z];
+      };
+      // Every eight bars one of the loons dives for a while, and comes up again
+      const under = ((bar % 8) + 8) % 8, down = bar > 13 && bar < 27 ? smooth(4, 4.35, under) * (1 - smooth(5.6, 5.95, under)) : 0;
+      swim(loons, 0, LOONS, -19.5, 0, 0, 1.75, 0.4);
+      const [lx, lz] = swim(loons, 1, LOONS, -19.5, 0.34, -3.4, 1.62, 0.4, down);
+      if ((down > 0.5 ? 1 : 0) !== dived) { dived = down > 0.5 ? 1 : 0; if (step) ring(lx, lz, 7, 0.45, ROSE); }
+      for (let k = 0; k < 2; k++) swim(chicks, k, LOONS, -19.5, 0.32 + k * 0.17, 2.3 - k * 0.8, 1.35, 0.4);
+      swim(ducks, 0, DUCKS, 19, 0, 0, 1.75, 2.1);
+      for (let k = 0; k < 5; k++) swim(chicks, 2 + k, DUCKS, 19, 0.26 + k * 0.135, Math.sin(k * 2.3) * 0.4, 1.2 + (k % 3) * 0.08, 2.1);
+      for (const m of [loons, ducks, chicks]) m.instanceMatrix.needsUpdate = true;
+      loons.visible = bar > 3 && bar < BARS - 1; ducks.visible = bar > 8 && bar < BARS - 1; chicks.visible = loons.visible;
+
+      // Dragonflies stand in the air over the lilies, and dart to the next flower on the beat
+      flies.visible = alive > 0.01;
+      for (let k = 0; k < FLIES && flies.visible; k++) {
+        const g = k * 2 + (k % 2), s = g % 2 ? 1 : -1, b = bar * 1.5 + k * 0.37, n = Math.floor(b), t = smooth(0.72, 1, b - n), spot = (i: number) => [(rnd(i * 3.1 + k) - 0.5) * 5, 1 + rnd(i * 5.3 + k) * 1.1, (rnd(i * 7.7 + k) - 0.5) * 6], p = spot(n), q = spot(n + 1);
+        const z = -LENGTH + 10 + wrap(rnd(g + 9) * LENGTH + drift) + p[2] + (q[2] - p[2]) * t, x = s * (8.9 + rnd(g + 31) ** 1.5 * 17) + p[0] + (q[0] - p[0]) * t;
+        dummy.position.set(x, p[1] + (q[1] - p[1]) * t + Math.sin(seconds * 2.4 + k) * 0.08, z); dummy.rotation.set(0, Math.atan2(p[0] - q[0], p[2] - q[2]), 0); dummy.scale.set(1, 0.8 + 1.1 * Math.sin(seconds * 34 + k * 2), 1).multiplyScalar(Math.max(0.0001, alive * inside(z))); dummy.updateMatrix(); flies.setMatrixAt(k, dummy.matrix);
       }
+      flies.instanceMatrix.needsUpdate = true;
       rings = rings.filter(r => {
         r.age += step / 2.4;
         const z = r.far + drift;
@@ -426,20 +509,15 @@ export function makeLake(): Scene {
       for (let k = 0; k < PERCH; k++) {
         const every = high > 0.5 ? 2 : 4, begin = k / PERCH * every, turn = bar - begin, t = (((turn % every) + every) % every) / 1.15, s = k % 2 ? 1 : -1, on = bar > 9 && bar < BARS - 1 && (high > 0.5 || (k < 4 && bar > 9 + k * 2)), n = Math.floor(turn / every);
         if (!on || t >= 1) { wasUp[k] = 0; continue; }
-        const x0 = s * (9.5 + rnd(k + n * 3) * 7), z0 = -9 - rnd(k + n * 5) * 17, tall = 2 + rnd(k + n) * 1.3 + high * 0.9, far = t - 0.5, x = x0 + s * far * 4.4, z = z0 - far * 5, y = Math.sin(t * Math.PI) * tall - 0.25; // outward and away, so one sees its side
+        const x0 = s * (9.5 + rnd(k + n * 3) * 5), z0 = -9 - rnd(k + n * 5) * 17, tall = 2 + rnd(k + n) * 1.3 + high * 0.9, far = t - 0.5, x = x0 + s * far * 4.4, z = z0 - far * 5, y = Math.sin(t * Math.PI) * tall - 0.25; // outward and away, so one sees its side
         if (!wasUp[k]) { wasUp[k] = 1; ring(x0 - s * 2.2, z0 + 2.5, 5, 0.42, ROSE); }
         if (t > 0.9 && wasUp[k] === 1) { wasUp[k] = 2; ring(x0 + s * 2.2, z0 - 2.5, 7, 0.5, ROSE); }
         dummy.position.set(x, y, z); dummy.rotation.set(Math.atan2(Math.cos(t * Math.PI) * Math.PI * tall, 6.7), s * -0.72, Math.sin(t * 6 + k) * 0.2); dummy.scale.setScalar(0.85 + rnd(k) * 0.35); dummy.updateMatrix(); perch.setMatrixAt(used, dummy.matrix); perch.setColorAt(used++, tone.set('#ffffff').lerp(FISH[k % FISH.length], 0.12));
       }
       perch.count = used; perch.visible = used > 0; perch.instanceMatrix.needsUpdate = true;
 
-      // The water people: they grow out of the lake as mist does, and sink back into it
-      people.u.uTime.value = seconds; people.u.uLight.value = (0.4 + 0.6 * high) * calm;
-      people.near.forEach(({ m, comes }, k) => {
-        const up = smooth(comes, comes + 7, bar) * (1 - smooth(BARS - 3 + (k % 3) * 0.4, BARS + 0.6, bar));
-        m.visible = up > 0.005;
-        m.material.uniforms.uUp.value = up;
-      });
+      const f = shore.u; f.uTime.value = seconds; f.uShow.value = show; f.uGrow.value = front.u.uGrow.value; f.uBar.value = bar; f.uBeat.value = boom * calm;
+      const k = sparks.u; k.uTime.value = seconds; k.uDrift.value = drift; k.uMuch.value = (0.26 * alive + 0.74 * high) * (soft ? 0.6 : 1); k.uHigh.value = high; k.uBoom.value = boom * calm; k.uShore.value.set(zOf(FROM), zOf(TO)); k.uTall.value = innerHeight * Math.min(2, devicePixelRatio);
       traces.done();
     },
   };

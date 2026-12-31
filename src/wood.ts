@@ -1,16 +1,17 @@
 import * as THREE from 'three';
-import { BIRCH, SPRUCE, STARTS, TAPIO, WAKES, blend } from '../core/balance.ts';
+import { BIRCH, LAKE, SPRUCE, STARTS, TAPIO, WAKES, blend } from '../core/balance.ts';
 import type { Now, Scene } from './scene.ts';
+import { oldSpruce } from './shapes.ts';
 
 // The high points of the three woods, painted once into one picture and drawn as soft standing cards, all in one go.
-// Birches: slanting light, golden seeds, and a gust of leaves that follows the strings. Spruces: calm giants that slowly
-// close in. The old forest: eyes in the dark, and when it wakes Tapio himself, with the animals that come to listen.
+// Birches: slanting light, golden seeds, and a gust of leaves that follows the strings. Spruces: calm giants, real
+// trees and no cards, that end before the lake. The old forest: eyes in the dark, and when it wakes Tapio himself, with the animals that come to listen.
 // Kalevala, poem 14: "Metsan ukko halliparta, havuhattu, naavaturkki", grey beard, a hat of spruce twigs, a coat of beard lichen.
 // Poem 41: squirrels, ermines, elk, lynxes, wolves and the bear come to hear the kantele.
 const SIZE = 2048;
 type Box = [number, number, number, number]; // x, y, width, height in the picture
 const BOX = {
-  coat: [0, 0, 1024, 1024], head: [1024, 0, 1024, 1024], giant: [0, 1024, 512, 1024],
+  coat: [0, 0, 1024, 1024], head: [1024, 0, 1024, 1024],
   elk: [512, 1024, 512, 512], bear: [1024, 1024, 512, 512], wolf: [1536, 1024, 512, 512], lynx: [512, 1536, 384, 384],
   squirrel: [896, 1536, 256, 256], ermine: [1152, 1536, 256, 256], leaf: [896, 1792, 128, 128], glow: [1024, 1792, 256, 256],
   eyes: [1280, 1792, 256, 128], root: [1408, 1536, 640, 224], shaft: [1792, 1792, 256, 256], lids: [512, 1920, 384, 128],
@@ -116,28 +117,6 @@ function paint() {
       const [ex, ey] = b.eye; q.fillStyle = '#f2ffd8'; q.beginPath(); q.ellipse(off + ex * k, off + ey * k, k * 0.85, k * 0.7, 0, 0, 7); q.fill();
     });
   }
-
-  // A spruce as old as the hills: full and calm, bough over bough, with evening light on the tips, and a foot that melts into the mist
-  inBox('giant', (w, h) => {
-    const X = w / 2, wide = (f: number) => 12 + 212 * f ** 0.82, TIERS = 23, q = sheet(w, h);
-    q.fillStyle = '#4a3a34'; q.beginPath(); q.moveTo(X - 7, 300); q.lineTo(X + 7, 300); q.lineTo(X + 17, h); q.lineTo(X - 17, h); q.fill();
-    q.strokeStyle = '#4f7a62'; q.lineWidth = 5; q.beginPath(); q.moveTo(X, 10); q.lineTo(X, 90); q.stroke();
-    for (let t = TIERS; t >= 0; t--) { // from the ground up, so every bough lies on the one below
-      const f = t / TIERS, y = 26 + f * 830, half = wide(f), deep = 34 + f * 52;
-      const g = q.createLinearGradient(0, y - 20, 0, y + deep); g.addColorStop(0, '#234c44'); g.addColorStop(1, '#3d6a54');
-      q.fillStyle = g; q.beginPath(); q.moveTo(X, y - deep * 0.9); q.quadraticCurveTo(X + half * 0.55, y - deep * 0.1, X + half * 0.94, y + deep * 0.5); q.quadraticCurveTo(X, y + deep * 1.25, X - half * 0.94, y + deep * 0.5); q.quadraticCurveTo(X - half * 0.55, y - deep * 0.1, X, y - deep * 0.9); q.fill();
-      const many = 70 + Math.round(f * 190);
-      for (let n = 0; n < many; n++) { // soft tufts of needles, their tips turned up a little
-        const b = n / many, u = (luck(n * 3 + t * 71) - 0.5) * 2, a = Math.abs(u), out = u * half, py = y + deep * (-0.5 + 0.95 * a ** 1.4 + b * 0.62 * (1 - a * 0.45)), l = 9 + f * 13 + luck(n + t) * 8, s = Math.sign(u), lit = Math.min(1, b * 0.55 + a * 0.45) * (0.55 + 0.45 * luck(n * 7 + t));
-        const warm = Math.max(0, lit - 0.45) * 1.6 * (u < 0 ? 1 : 0.65), base = [44, 84, 72], tip = [122, 164, 112], glow = [255, 206, 140];
-        const col = base.map((v, k) => { const m = v + (tip[k] - v) * lit; return Math.round(m + (glow[k] - m) * Math.min(0.75, warm)); });
-        q.strokeStyle = `rgba(${col.join()},.85)`; q.lineWidth = 3 + f * 3.4; q.beginPath(); q.moveTo(X + out - s * l * 0.5, py); q.quadraticCurveTo(X + out + s * l * 0.2, py + l * 0.42, X + out + s * l * (0.5 + a * 0.35), py + l * 0.22); q.stroke();
-      }
-    }
-    q.globalCompositeOperation = 'destination-in'; const e = q.createLinearGradient(0, h * 0.8, 0, h * 0.965); e.addColorStop(0, '#000'); e.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = e; q.fillRect(0, 0, w, h);
-    c.globalAlpha = 0.45; shade(c, q.canvas, 14, 0, 0, '#ffc890'); c.globalAlpha = 1;
-    c.drawImage(q.canvas, 0, 0);
-  });
 
   tapio(c, inBox, sheet, shade);
 
@@ -261,11 +240,39 @@ function tapio(c: CanvasRenderingContext2D, inBox: InBox, sheet: Sheet, shade: (
   } });
 }
 
-const MOST = 520;
+const MOST = 520, SHORE = STARTS[LAKE] - 3; // the last bar of the spruce wood where something stands or lies. The water begins softly before its border
+
 const As = { stands: 0, floats: 1, lies: 2 } as const;
 type Card = { what: Picture; x: number; y: number; z: number; w: number; h: number; tint: THREE.Color; alpha: number; lean: number; add: number; as: number; live: number };
 const TINT = (c: string) => new THREE.Color(c);
-const EMBER = TINT('#ff8a48'), GOLD = TINT('#ffe2b0'), WHITE = TINT('#ffffff'), SUNNY = TINT('#ffca78'), SEED = TINT('#ffd98c'), NIGHT = TINT('#4fd8c0');
+const EMBER = TINT('#ff8a48'), GOLD = TINT('#ffe2b0'), WHITE = TINT('#ffffff'), SUNNY = TINT('#ffca78'), SEED = TINT('#ffd98c'), DARK = TINT('#120d08'), MIST = TINT('#ffc49a'), NIGHT = TINT('#4fd8c0');
+
+/** The giants of the spruce wood: two shapes, each drawn in one go. The low sun shines through the tips of the boughs, and mist lies at their feet. */
+function makeGiants() {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  m.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('void main() {', 'attribute vec3 aKind; varying vec3 vKind; varying vec3 vOwn; varying float vHigh;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n vKind = aKind; vOwn = position; vHigh = (instanceMatrix * vec4(position, 1.0)).y;');
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vKind; varying vec3 vOwn; varying float vHigh;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(12.71, 31.17))) * 4375.85); }
+      float grain(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+      void main() {`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float turn = atan(vOwn.z, vOwn.x), fine = smoothstep(60.0, 22.0, vViewPosition.z), bark = step(0.5, vKind.x);
+        // Bark in long plates. On the boughs many thin twigs hang down to the hem, and between them the hem is open, like a comb
+        float plates = grain(vec2(abs(turn) * 7.0, vOwn.y * 42.0)) * 0.6 + grain(vec2(abs(turn) * 17.0, vOwn.y * 120.0)) * 0.4, line = turn * 34.0;
+        float twigs = grain(vec2(line, vOwn.y * 45.0)) * 0.65 + grain(vec2(line * 2.6, vOwn.y * 160.0)) * 0.35, twig = smoothstep(0.25, 0.7, twigs);
+        if (bark < 0.5 && vKind.z > 0.5 + 0.85 * twigs + 0.5 * (1.0 - fine)) discard;
+        diffuseColor.rgb *= mix(1.0, mix((0.6 + 0.65 * twig) * (0.38 + 0.75 * vKind.y), 0.35 + 1.25 * smoothstep(0.25, 0.7, plates), bark), 0.35 + 0.65 * fine);
+        if (!gl_FrontFacing) diffuseColor.rgb *= 0.62;`)
+      .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        float sunny = dot(normal, normalize((viewMatrix * vec4(-0.86, 0.2, -0.46, 0.0)).xyz)); // the sun stands low, ahead and to the left
+        totalEmissiveRadiance += vec3(1.0, 0.52, 0.2) * smoothstep(-0.1, 1.0, sunny) * mix(0.02 + 0.5 * vKind.y * vKind.y * vKind.y * (0.4 + 0.6 * twig), 0.2 * plates, bark);`)
+      .replace('#include <fog_fragment>', `#include <fog_fragment>
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, 0.6 * exp(-max(0.0, vHigh) * 0.3) * smoothstep(18.0, 70.0, vFogDepth));`);
+  };
+  return [oldSpruce(3, 0.185, 0.2), oldSpruce(12, 0.16, 0.27)].map(g => { const t = new THREE.InstancedMesh(g, m, 32); t.frustumCulled = false; t.count = 0; return t; });
+}
 
 export function makeWood(): Scene {
   const quad = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(), data = (n: number) => new THREE.InstancedBufferAttribute(new Float32Array(MOST * n), n).setUsage(THREE.DynamicDrawUsage);
@@ -309,12 +316,13 @@ export function makeWood(): Scene {
   cards.frustumCulled = false;
   cards.renderOrder = 3;
   const group = new THREE.Group();
-  group.add(cards);
+  const giants = makeGiants(), stand = new THREE.Object3D();
+  group.add(cards, ...giants);
   u.uMap.value = paint();
 
   let all: Card[] = [], wind = 0, gust = 0, blown = 0;
   const put = (what: Picture, x: number, y: number, z: number, w: number, h: number, more: Partial<Card> = {}) => { if (all.length < MOST && (more.alpha ?? 1) > 0.006) all.push({ what, x, y, z, w, h, tint: WHITE, alpha: 1, lean: 0, add: 0, as: As.stands, live: 0, ...more }); };
-  const tone = new THREE.Color(), rim = TINT('#ffb48c');
+  const tone = new THREE.Color();
 
   function birches(now: Now, much: number) {
     const { at, seconds, zOf } = now, bar = Math.floor(at), high = 0.45 + 0.55 * soft(5, 9, at), calm = now.soft ? 0.6 : 1;
@@ -339,15 +347,25 @@ export function makeWood(): Scene {
   }
 
   function spruces(now: Now, much: number) {
-    const { at, zOf } = now, bar = Math.floor(at), frac = at - bar, here = STARTS[SPRUCE], wake = soft(here, here + 7, at), close = soft(here + 6, here + 30, at), seen = soft(here + 0.5, here + 6, at);
-    // The old ones stand still. Only the wood itself grows narrower and higher, so slowly that nobody sees it happen.
-    if (seen > 0) for (let i = bar - 1; i < bar + 12; i++) for (const s of [-1, 1]) {
-      const a = luck(i * 9 + s * 4), z = zOf(i) - a * 4, tall = 19 + a * 9, near = soft(2, -5, z);
-      tone.copy(WHITE).lerp(rim, 0.35 + 0.3 * luck(i + s)).multiplyScalar(0.92 + 0.14 * a);
-      put('giant', s * (15 + a * 5 + (1 - close) * 6), -0.9, z, tall * 0.5 * (a > 0.5 ? 1 : -1), tall, { tint: tone.clone(), alpha: much * near * seen });
+    const { at, zOf } = now, bar = Math.floor(at), frac = at - bar, here = STARTS[SPRUCE], wake = soft(here - 2, here + 4, at), close = soft(here + 6, here + 30, at);
+    // The old ones stand on land, all of them: the last ones a good way before the water, where the wood opens to the shore.
+    for (let i = Math.max(here - 1, bar - 1); i <= Math.min(SHORE, bar + 14); i++) for (const s of [-1, 1]) for (const row of i > bar + 9 ? [0] : [0, 1]) {
+      const n = i * 4 + s + row * 2, a = luck(n * 3 + 1), b = luck(n * 5 + 2), z = zOf(i) - (row ? 4.3 : 0) - b * 3, grow = soft(14, 10, i - at + b * 0.5), out = 5 * (1 - soft(here - 1, here + 9, i)) + 7 * soft(SHORE - 4, SHORE + 1, i);
+      const t = giants[(i + row + (s > 0 ? 1 : 0)) % 2], tall = (21 + a * 6) * grow * (1 - 0.25 * soft(SHORE - 5, SHORE, i));
+      if (z > 1.5 - row * 7 || grow < 0.02 || t.count >= 32) continue;
+      const x = s * (row ? 22 + a * 7 + out : 12.6 + a * 2.6 + out);
+      stand.position.set(x, 0, z); stand.rotation.set(0, a * 40, 0); stand.scale.setScalar(tall); stand.updateMatrix();
+      t.setMatrixAt(t.count++, stand.matrix);
+      put('glow', x + 1, 0.03, z, 8, 5, { as: As.lies, tint: DARK, alpha: 0.6 * grow });
+    }
+    // Between them the light falls in, and mist lies low
+    for (let i = Math.max(here + 1, bar - 1); i <= Math.min(SHORE - 1, bar + 10); i++) for (const s of [-1, 1]) {
+      const a = luck(i * 5 + s), z = zOf(i) - 4 - a * 2, near = soft(-4, -16, z) * soft(-86, -60, z);
+      if (i < SHORE - 4 && (i + (s > 0 ? 1 : 0)) % 2) put('shaft', s * (9.5 + a * 4) + 1.5, 7, z, 2.8 + a * 1.8, 19, { as: As.floats, lean: 0.55, add: 1, tint: SUNNY, alpha: near * wake * 0.42 * (now.soft ? 0.6 : 1) });
+      put('glow', s * (17 + a * 4), 1.6, z, 19, 6.5, { as: As.floats, add: 0.45, tint: MIST, alpha: near * wake * 0.42 });
     }
     // Roots light up on the boom, and the light runs away along the path
-    for (let i = bar - 1; i < bar + 8; i++) for (const s of [-1, 1]) {
+    for (let i = bar - 1; i < Math.min(SHORE, bar + 8); i++) for (const s of [-1, 1]) {
       const far = i - at, run = Math.exp(-(((frac * 9 - Math.max(0, far)) / 1.6) ** 2)), z = zOf(i);
       tone.set('#ffb45a').lerp(TINT('#7fe0a0'), 0.25 + 0.4 * luck(i));
       put('root', s * 5.5, 0.05, z, 8.7, 2.5 * s, { as: As.lies, lean: Math.PI / 2, add: 0.85, tint: tone.clone(), alpha: much * wake * (0.2 + 0.24 * close + 0.4 * run) * soft(6, 0, z) * (now.soft ? 0.7 : 1) });
@@ -370,14 +388,14 @@ export function makeWood(): Scene {
     }
     // The animals stand between the trees. As long as the forest sleeps only their eyes can be seen, one pair after another.
     const KINDS: [Picture, number, number][] = [['elk', 5.2, 6.3], ['squirrel', 1.7, 5], ['bear', 3.7, 6.1], ['ermine', 1.35, 4.9], ['wolf', 3, 5.7], ['lynx', 2.6, 5.5]];
-    for (let i = Math.max(here + 2, bar - 1); i < Math.min(here + 37, bar + 10); i++) for (const s of [-1, 1]) {
+    for (let i = Math.max(here + 3, bar - 1); i < Math.min(here + 37, bar + 10); i++) for (const s of [-1, 1]) {
       const n = i * 2 + (s > 0 ? 1 : 0), a = luck(n * 3), z = zOf(i) - 1.5 - a * 2.4, near = soft(4, -1, z) * soft(-84, -60, z);
       const [what, tall, off] = KINDS[(n * 5 + (n >> 2)) % KINDS.length], x = s * (off + a * 0.5), listens = Math.sin(seconds * 0.8 + n) * 0.012;
       const come = i < WAKES ? 1 : soft(WAKES - 1 + (i % 3) * 0.7, WAKES + 1.5 + (i % 3) * 0.7, at), light = 0.08 + woke * (1.12 + 0.25 * full + 0.12 * boom);
       put(what, x, -0.05, z, -s * tall, tall, { lean: listens, tint: tone.setScalar(light).clone(), alpha: much * near * come * (0.5 + 0.5 * woke) });
       if (woke > 0.02) put('glow', x, tall * 0.5, z - 0.4, tall * 1.9, tall * 1.7, { as: As.floats, add: 1, tint: NIGHT, alpha: much * near * come * woke * 0.13 * calm });
     }
-    if (woke < 1) for (let i = bar; i < bar + 8; i++) for (let k = 0; k < 3; k++) {
+    if (woke < 1) for (let i = Math.max(here + 2, bar); i < bar + 8; i++) for (let k = 0; k < 3; k++) {
       const n = i * 7 + k, a = luck(n * 7 + 1), b = luck(n * 7 + 3), when = here + 0.7 + luck(n * 7 + 5) * 7 + Math.max(0, i - here - 6) * 0.5, z = zOf(i) - a * 6, s = k % 2 ? 1 : -1;
       const open = soft(when, when + 0.25, at) * (Math.sin(seconds * 0.9 + n * 5) > 0.975 ? 0.08 : 1), size = 0.95 + b * 0.6;
       put('eyes', s * (5.3 + a * 4.5), 0.55 + b * b * 2.2, z, size, size * 0.5 * (0.55 + 0.45 * open), { as: As.floats, add: 0, alpha: much * open * (1 - woke) * soft(5, 1, z) * soft(-64, -44, z) });
@@ -398,7 +416,9 @@ export function makeWood(): Scene {
       blown += wind * now.dt;
       u.uTime.value = now.seconds;
       if (a > 0.01) birches(now, a);
-      if (b > 0.01) spruces(now, b);
+      for (const t of giants) t.count = 0;
+      if (now.at > STARTS[SPRUCE] - 16 && now.at < STARTS[LAKE]) spruces(now, Math.max(b, soft(SHORE + 2, SHORE, now.at) * soft(STARTS[SPRUCE] - 3, STARTS[SPRUCE], now.at)));
+      for (const t of giants) { t.visible = t.count > 0; t.instanceMatrix.needsUpdate = true; }
       if (c > 0.01) oldForest(now, c);
       all.sort((p, q) => (p.as === As.lies ? -999 : p.z) - (q.as === As.lies ? -999 : q.z));
       all.forEach((k, i) => {

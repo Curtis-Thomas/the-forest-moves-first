@@ -9,7 +9,7 @@ One run is the whole game: about four minutes, start to end, and on Easy and Nor
 
 ## How it plays
 
-**The forest moves, and you play the way open.** Every fourth bar a gate of trees grows across your path. The five lanes are the five strings of a small kantele. Every note you play in time opens the gate a little more. Miss them, and you squeeze through between the branches.
+**The forest moves, and you play the way open.** Every fourth bar the trees glide in and close your path (on the lake it is the reeds). The five lanes are the five strings of a small kantele. Every note you play in time opens the gate a little more. Miss them, and the wall stays shut until the last moment.
 
 - **Theme:** the way home is rearranged again and again while you are on it. You see each gate long before you reach it, and what you play decides how far it opens.
 - Eight scenes, built like an opera, from one string at a time to three at once. On Hard the climax is meant to be very hard, and nobody has to manage it all.
@@ -32,13 +32,15 @@ The night scenes have glowing trees, a fox of light and northern lights. Near th
 
 ## What is Finnish about it
 
-- **The kantele** is the old Finnish string instrument, and the smallest ones have five strings. In the Kalevala, Vainamoinen plays it and all of nature comes to listen: the animals and the people of the forest, the fish, and the people of the water with Ahto, whose beard is sea grass. That is what happens here, scene by scene.
+- **The kantele** is the old Finnish string instrument, and the smallest ones have five strings. In the Kalevala, Vainamoinen plays it and all of nature comes to listen. That is what happens here, scene by scene.
 - **The sun and the moon**: in the Kalevala, Louhi, the mistress of the North, hides them in a mountain, and the world goes dark until they are free again.
 - **The egg**: in the first poem of the Kalevala the world is made from broken eggs: earth and sky, sun and moon, stars and clouds.
 - **Linnunrata** (the path of the birds): the Finnish name for the Milky Way. In the old belief birds followed it to Lintukoto, their home at the edge of the world. They fly along it at the highest point of the climax.
 - **Metsanpeitto** (forest cover): in Finnish folklore the forest can hide people, who then walk in circles and no longer know familiar places. Turning your clothes inside out was one way to get free. That is what the jacket does.
 - **Tapio** is the spirit of the forest. The old forest is his.
-- **Revontulet**, the word for the northern lights, is often explained as "fox fires": a fox runs over the fells and its tail throws light into the sky.
+- **Revontulet**, the word for the northern lights, is often explained as "fox fires": a fox runs over the fells and its tail throws light into the sky. Here you see it happen each time the fox leaps over a wall of trees.
+- **The lake**: black throated loons and goldeneyes, perch, a red sauna on the far shore, and *pitkospuut*, the board paths that lead over wet ground in Finnish nature.
+- **The kitchen**: tea in a *kuksa*, the cup carved from birch, a birch bark basket and rye bread.
 - **Himmeli**: the crystals over the clouds are Finnish straw mobiles, hung over the table at Christmas. The word comes from the Swedish for sky.
 - The house at the end is a red ochre cottage, as they stand all over Finland, with a porch and a *riukuaita*, the old slanted pole fence.
 - **Cloudberries** (hilla or lakka) grow on northern bogs. Here they grow on a cloud, because we could not resist.
@@ -47,7 +49,7 @@ The night scenes have glowing trees, a fox of light and northern lights. Near th
 - Chaga from birches was brewed in Finland as a coffee substitute in the war years.
 - The five strings change their tuning with the harmony, which a real kantele cannot do while you play. The strings you play are a harp, a calculated string and the sound of a fingertip, not a recording of a real kantele. In the orchestra a plucked psaltery, a relative, plays the kantele's part.
 
-The game takes liberties: nobody can run over a lake, cloudberries are ripe in late summer and not in September, and all this does not happen in four minutes. Or does it?
+The game takes liberties: no board path runs over a whole lake, cloudberries are ripe in late summer and not in September, and all this does not happen in four minutes. Or does it?
 
 ## Working on it
 
