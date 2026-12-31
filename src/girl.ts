@@ -62,8 +62,10 @@ export function makeGirl() {
   cloth(body, () => join(egg(0.185, 0.15, 0.1, 0, 1.0, 0.185).toNonIndexed(), new THREE.TorusGeometry(0.15, 0.058, 14, 36).scale(1, 0.95, 1).rotateX(1.25).translate(0, 1.085, 0.075).toNonIndexed()), (_, y) => mix('#a83024', '#d84c39', (y - 0.86) * 4), (_, y) => mix('#e0c896', '#fbeccb', (y - 0.86) * 4));
   // Scarf, with one end hanging down her back
   part(body, join(tint(new THREE.TorusGeometry(0.125, 0.056, 14, 36).rotateX(1.5).translate(0, 1.155, 0.01), (_, y) => mix('#d9c49c', CREAM, (y - 1.1) * 12))));
-  const tail = joint(body, 0.02, 1.1, 0.245);
-  part(tail, join(tint(new THREE.CapsuleGeometry(0.05, 0.2, 6, 14).scale(1, 1, 0.5).translate(0, -0.13, 0.03), (_, y) => (y < -0.17 && y > -0.2 ? new THREE.Color(RED) : mix('#e3d0a8', CREAM, 1 + y * 3))), ...[-0.03, -0.01, 0.01, 0.03].map(x => tint(new THREE.CapsuleGeometry(0.008, 0.05, 3, 6).translate(x, -0.29, 0.03), CREAM))));
+  // It lies over the edge of the hood first, and only then hangs down, clear of it
+  part(body, tint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[1.17, 0.1], [1.205, 0.17], [1.2, 0.25], [1.155, 0.308], [1.1, 0.325]].map(([y, z]) => new THREE.Vector3(0, y, z))), 24, 0.027, 14).scale(1.85, 1, 1).translate(0.02, 0, 0), (_, y) => mix('#e3d0a8', CREAM, (y - 1.05) * 8)));
+  const tail = joint(body, 0.02, 1.135, 0.322);
+  part(tail, join(tint(new THREE.CapsuleGeometry(0.05, 0.2, 6, 14).scale(1, 1, 0.5).translate(0, -0.13, 0), (_, y) => (y < -0.17 && y > -0.2 ? new THREE.Color(RED) : mix('#e3d0a8', CREAM, 1 + y * 3))), ...[-0.03, -0.01, 0.01, 0.03].map(x => tint(new THREE.CapsuleGeometry(0.008, 0.05, 3, 6).translate(x, -0.29, 0), CREAM))));
 
   // Head: a little big, as in a picture book
   body.add(head);

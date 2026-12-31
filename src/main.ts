@@ -172,7 +172,6 @@ function catchUp() {
   }
   richer(was);
 }
-let forks = 0;
 function press(lane: number) {
   if (run.level === EASY) lane = Math.max(1, Math.min(3, lane));
   if (state === 'ready') return void set();
@@ -185,7 +184,6 @@ function press(lane: number) {
   view.pluck(run, p);
   lost(p.lost);
   if (p.note && !sky && p.whole) bump('caps');
-  if (p.chose && p.note) { if (forks++ < 4) say('', p.note.rich ? 'The rich way opens' : 'The easy way opens', 1300); }
   richer(was);
 }
 const KEYS: Record<string, number> = { KeyD: 0, KeyF: 1, Space: 2, KeyJ: 3, KeyK: 4, Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4 };
@@ -221,4 +219,4 @@ function frame(t: number) {
 }
 kitchen();
 requestAnimationFrame(frame);
-if (import.meta.env.DEV) Object.assign(window, { peek: () => ({ run, state, save, sound }), press, bot(late = 0) { const t = setInterval(() => { if (state !== 'running') return; const at = sound!.at(); for (let i = run.first; i >= 0 && i < run.notes.length && run.notes[i].t <= at + 0.02; i++) { const n = run.notes[i]; if (!n.done && !n.closed && (n.fork < 0 || n.rich) && n.t + late <= at + 0.01) n.lanes.forEach((l, j) => { if (!n.hit[j]) press(l); }); } }, 6); return t; }, record, bake }); // for the test in a real browser
+if (import.meta.env.DEV) Object.assign(window, { peek: () => ({ run, state, save, sound }), press, bot(late = 0) { const t = setInterval(() => { if (state !== 'running') return; const at = sound!.at(); for (let i = run.first; i >= 0 && i < run.notes.length && run.notes[i].t <= at + 0.02; i++) { const n = run.notes[i]; if (!n.done && !n.closed && n.t + late <= at + 0.01) n.lanes.forEach((l, j) => { if (!n.hit[j]) press(l); }); } }, 6); return t; }, record, bake }); // for the test in a real browser

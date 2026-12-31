@@ -12,7 +12,6 @@ One run is the whole game: under four minutes, start to end, and nobody can fail
 **The forest moves, and you play the way open.** Every fourth bar a gate of trees grows across your path. The five lanes are the five strings of a small kantele. Every note you play in time opens the gate a little more. Miss them, and you squeeze through between the branches.
 
 - **Theme:** the way home is rearranged again and again while you are on it. You see each gate long before you reach it, and what you play decides how far it opens.
-- **Forks:** now and then the path splits. The left side is easy, the right side has more strings and more mushrooms. The first string you play decides, and the forest closes the other way. Playing both at the split counts for both.
 - Eight scenes, built like an opera, from one string at a time to three at once. On Hard the climax is meant to be very hard, and nobody has to manage it all.
 - A long streak makes every mushroom count more, and more of the orchestra plays. One miss is always forgiven. The music never stops or fades because of a miss.
 - Nobody loses. Every run comes home, with one to five stars.

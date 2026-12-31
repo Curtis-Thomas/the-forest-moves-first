@@ -302,7 +302,7 @@ export function makeView(canvas: HTMLCanvasElement) {
         if (n.t < run.at - 0.5) break;
         const z = HIT - (n.t - run.at) * LONG * FAST, late = n.t < run.at, came = Math.min(1, (run.at + AHEAD - n.t) * 1.6);
         if ((n.bar >= SKY && run.at < BURST - 0.4) || n.done || (n.closed && !late)) continue;
-        const size = came * (n.rich ? 1.12 : 1) * (late ? Math.max(0, 1 - (z - HIT) / 3) : 1);
+        const size = came * (late ? Math.max(0, 1 - (z - HIT) / 3) : 1);
         if (size < 0.03) continue;
         if (n.lanes.length > 1 && !late) { const a = n.lanes[0], b = n.lanes.at(-1)!; dummy.position.set(((a + b) / 2 - MID) * WIDE, high(z), z); dummy.rotation.set(0, 0, 0); dummy.scale.set((b - a) * WIDE - 1, 1, came); dummy.updateMatrix(); if (ties.used < 40) ties.setMatrixAt(ties.used++, dummy.matrix); }
         n.lanes.forEach((lane, j) => {

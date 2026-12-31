@@ -227,7 +227,7 @@ export async function record(from: number, bars: number, music: number, sounds: 
   const mix = makeMixer(ctx, bank);
   mix.volume(music, sounds);
   let t = 0.1;
-  const chart = makeChart().filter(n => n.fork < 0 || n.rich);
+  const chart = makeChart();
   for (let i = from; i < from + bars; i++) {
     const bar = barSeconds(i);
     mix.bar(i, t, bar, times, true);
