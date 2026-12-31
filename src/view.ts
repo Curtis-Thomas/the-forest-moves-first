@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { BURST, CLOUD, COMES, FADES, FLARES, FOX as FOX_PLACE, HEDGE, PHRASE, HIMMELI, HOLD, HOME, HOME_ROW, LAKE, LANES, LIFTS, SKY, SPRUCE, STARTS, TAPIO, WAKES, blend, bpm, placeAt } from '../core/balance.ts';
+import { EASY, BURST, CLOUD, COMES, FADES, FLARES, FOX as FOX_PLACE, HEDGE, PHRASE, HIMMELI, HOLD, HOME, HOME_ROW, LAKE, LANES, LIFTS, SKY, SPRUCE, STARTS, TAPIO, WAKES, blend, bpm, placeAt } from '../core/balance.ts';
 import type { Note } from '../core/chart.ts';
 import { isFree, openness, times, type Pluck, type Run } from '../core/run.ts';
 import { BIRD, FLAME, GRASS, HEATHER, HIMMELI_SHAPE, ISLANDS, MUSHROOMS, REEDS, SKERRY, TREES } from './shapes.ts';
@@ -314,6 +314,7 @@ export function makeView(canvas: HTMLCanvasElement) {
       }
       if (discs.instanceColor) discs.instanceColor.needsUpdate = true;
       strings.slope(slope, run.at, LONG * FAST);
+      strings.use(run.level === EASY);
       // The gates: every fourth bar the forest grows across the way, slowly, out of the ground. What is played opens it like a curtain.
       for (let g = Math.max(run.start, bar - 1); g <= bar + COMES; g++) {
         const at = placeAt(g), inside = g - STARTS[at], z = HIT - (g + HEDGE - run.at) * LONG;

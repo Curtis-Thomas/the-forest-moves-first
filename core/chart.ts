@@ -1,4 +1,4 @@
-import { BURST, HOME_ROW, PLACES, STARTS, placeAt } from './balance.ts';
+import { BURST, EASY, HARD, HOME_ROW, LAKE, PLACES, STARTS, placeAt, type Level } from './balance.ts';
 
 // What the player plays, written by hand, the same in every run, so it can be learned like a piece of music.
 // One line is one bar. It has four moments (boom, between, clap, between), or eight for the fast ones. 1 to 5 are the strings, - is a rest.
@@ -213,11 +213,20 @@ const SCORES = [
 export type Note = {
   t: number; bar: number; place: number; lanes: number[];
   fork: number; rich: boolean; // fork: the bar where its fork begins, or -1
+  grand: boolean; // three strings on paper: in the climax it always sounds like all of them, whatever the level
   worth: number; // for the stars: both ways of a fork are worth the same
   hit: boolean[]; done: boolean; closed: boolean; // closed: it is on the way that was not taken
 };
-/** gentle: only on the beats, and one string at a time. */
-export function makeChart(gentle = false): Note[] {
+/** What is left of a note on this level. Hard: everything. Normal: only on the beats, and two strings at most, on the boom.
+ *  Easy: only the three strings in the middle, one at a time, and after the birches every other clap is a rest. */
+function simpler(all: number[], level: Level, bar: number, beat: number, rich: boolean): number[] {
+  if (level === HARD) return all;
+  if (beat % 1) return [];
+  const one = rich ? all.at(-1)! : all[bar % all.length];
+  if (level === EASY) return beat && bar % 2 && placeAt(bar) > 0 ? [] : [Math.max(1, Math.min(3, one))];
+  return !beat && all.length > 1 && placeAt(bar) >= LAKE ? [all[0], all.at(-1)!] : [one];
+}
+export function makeChart(level: Level = HARD): Note[] {
   const out: Note[] = [];
   let fork = -1;
   for (let bar = 0; bar < HOME_ROW; bar++) {
@@ -225,9 +234,10 @@ export function makeChart(gentle = false): Note[] {
     fork = split ? (fork < 0 ? bar : fork) : -1;
     sides.forEach((side, k) => side.trim().split(/\s+/).forEach((what, slot, line) => {
       const t = bar + slot / line.length;
-      if (what === '-' || (gentle && (t * 2) % 1)) return;
-      const all = [...what].map(c => Number(c) - 1), lanes = !gentle ? all : k ? all.slice(-2) : [all[bar % all.length]];
-      out.push({ t, bar, place, lanes, fork, rich: k === 1, worth: 1, hit: lanes.map(() => false), done: false, closed: false });
+      if (what === '-') return;
+      const all = [...what].map(c => Number(c) - 1), lanes = simpler(all, level, bar, slot / line.length * 2, k === 1);
+      if (!lanes.length) return;
+      out.push({ t, bar, place, lanes, fork, rich: k === 1, grand: all.length > 2, worth: 1, hit: lanes.map(() => false), done: false, closed: false });
     }));
   }
   for (const f of new Set(out.map(n => n.fork))) if (f >= 0) {

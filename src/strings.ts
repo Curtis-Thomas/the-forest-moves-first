@@ -4,12 +4,12 @@ import { LANES } from '../core/balance.ts';
 // The five strings of the kantele, laid over the path, and the five places where they are plucked.
 export const TONES = ['#ffb04a', '#ff8093', '#fff0bf', '#5fe0c4', '#a596ff'].map(c => new THREE.Color(c));
 export function makeStrings(wide: number, hitZ: number) {
-  const group = new THREE.Group(), long = 78, u = { uAge: { value: Array(LANES).fill(9) }, uTone: { value: TONES }, uTime: { value: 0 }, uShow: { value: 1 }, uFlow: { value: 0 }, uLong: { value: long }, uAt: { value: 0 }, uBar: { value: 17 } };
+  const group = new THREE.Group(), long = 78, u = { uAge: { value: Array(LANES).fill(9) }, uTone: { value: TONES }, uTime: { value: 0 }, uShow: { value: 1 }, uFlow: { value: 0 }, uLong: { value: long }, uUsed: { value: Array(LANES).fill(1) }, uAt: { value: 0 }, uBar: { value: 17 } };
   const lines = new THREE.Mesh(new THREE.PlaneGeometry(LANES * wide, long).rotateX(-Math.PI / 2).translate(0, 0, 6 - long / 2), new THREE.ShaderMaterial({
     uniforms: u, transparent: true, depthWrite: false,
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
-      varying vec2 vUv; uniform float uAge[${LANES}], uTime, uShow, uFlow, uLong, uAt, uBar; uniform vec3 uTone[${LANES}];
+      varying vec2 vUv; uniform float uAge[${LANES}], uUsed[${LANES}], uTime, uShow, uFlow, uLong, uAt, uBar; uniform vec3 uTone[${LANES}];
       void main() {
         float s = vUv.x * ${LANES}.0; int k = int(min(${LANES - 1}.0, floor(s))); float x = fract(s) - 0.5, z = vUv.y * uLong - 6.0, age = uAge[k];
         float swing = sin(z * 2.2 + uTime * 40.0) * 0.075 * exp(-age * 3.2) * smoothstep(-1.0, 3.0, z);
@@ -20,7 +20,7 @@ export function makeStrings(wide: number, hitZ: number) {
         float beat = (uAt + z / uBar) * 2.0, near = abs(beat - floor(beat + 0.5)) * uBar * 0.5, first = step(abs(mod(floor(beat + 0.5), 2.0)), 0.5), wide = fwidth(z);
         float line = smoothstep(0.05 + wide, 0.05, near) * (0.1 + 0.16 * first) * smoothstep(0.4, 1.4, z) * smoothstep(uLong * 0.8, uLong * 0.3, z);
         float bed = 0.2 * smoothstep(-1.0, 1.0, z) * smoothstep(uLong * 0.95, uLong * 0.45, z);
-        a = max(a, line);
+        a = max(a * uUsed[k], line);
         vec3 tone = mix(uTone[k], vec3(1.0, 0.95, 0.82), step(a, line)) * a; a += bed * (1.0 - a);
         gl_FragColor = vec4(tone / max(a, 0.001) * (0.9 + 0.35 * pulse), min(0.95, a) * uShow);
         #include <colorspace_fragment>
@@ -62,6 +62,8 @@ export function makeStrings(wide: number, hitZ: number) {
     label(words: string[]) { words.forEach((w, k) => { const m = plates[k].material; m.map?.dispose(); m.map = label(w, TONES[k]); m.needsUpdate = true; }); },
     /** How steeply the strings rise, and where in the music they are. */
     slope(rise: number, at: number, bar: number) { lines.rotation.x = Math.atan(rise); u.uAt.value = at; u.uBar.value = bar; },
+    /** On Easy only the three in the middle are played, and the others stay pale. */
+    use(three: boolean) { u.uUsed.value = [0, 1, 2, 3, 4].map(k => three && (k === 0 || k === 4) ? 0.14 : 1); },
     /** how: 0 beside the music, 1 good, 2 perfect */
     pluck(lane: number, how: number) { age[lane] = 0; good[lane] = how; },
     draw(seconds: number, dt: number, show: number) {
@@ -73,7 +75,7 @@ export function makeStrings(wide: number, hitZ: number) {
         u.uAge.value[k] = good[k] ? age[k] : Math.max(age[k], 0.5 + age[k]);
         const press = Math.exp(-age[k] * 9);
         plates[k].scale.setScalar(1 - press * 0.14);
-        plates[k].material.opacity = show * (0.86 + press * 0.14);
+        plates[k].material.opacity = show * (0.86 + press * 0.14) * u.uUsed.value[k];
         glow[k].scale.setScalar(1 + Math.min(1, age[k] * 2.6) * (good[k] === 2 ? 1.5 : 0.8));
         glow[k].material.opacity = good[k] ? Math.max(0, 1 - age[k] * 2.8) * show * (good[k] === 2 ? 0.9 : 0.55) : 0;
       }

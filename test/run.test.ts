@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BURST, FADES, HIMMELI, HOME_ROW, LAKE, LIFTS, PLACES, SKY, STARTS, TAPIO, WINDOW, barSeconds, bpm, placeAt } from '../core/balance.ts';
+import { BURST, EASY, FADES, HARD, HIMMELI, HOME_ROW, LAKE, LIFTS, PLACES, SKY, STARTS, NORMAL, TAPIO, WINDOW, barSeconds, bpm, placeAt } from '../core/balance.ts';
 import { play } from '../core/bot.ts';
 import { makeChart, wellFormed } from '../core/chart.ts';
 import { advance, isFree, newRun, openness, pluck, share, stars, times, whole } from '../core/run.ts';
@@ -8,9 +8,10 @@ const sure = { late: 0, shaky: 0, overlook: 0 };
 
 test('the chart: every bar is written, strings are real, and nobody needs more than three fingers', () => {
   assert.ok(wellFormed());
-  for (const gentle of [false, true]) for (const n of makeChart(gentle)) {
+  for (const level of [EASY, NORMAL, HARD] as const) for (const n of makeChart(level)) {
     assert.ok(n.lanes.length >= 1 && n.lanes.length <= 3 && n.lanes.every(l => l >= 0 && l < 5) && new Set(n.lanes).size === n.lanes.length, `bar ${n.bar}`);
-    if (gentle) assert.ok((n.t * 2) % 1 === 0 && (n.rich || n.lanes.length === 1));
+    if (level < HARD) assert.ok((n.t * 2) % 1 === 0 && n.lanes.length <= level + 1);
+    if (level === EASY) assert.ok(n.lanes[0] >= 1 && n.lanes[0] <= 3);
   }
 });
 test('it is learned step by step: one string, then small runs, then two at once in the lake, three with Tapio', () => {
@@ -55,7 +56,7 @@ test('a gate opens by what was played on the way to it, whichever way was taken'
   assert.equal(openness(r, 4, 7), 0);
 });
 test('timing: on the note, near it, beside it, and never twice', () => {
-  for (const [late, said] of [[0, 'perfect'], [0.1, 'good'], [-0.1, 'good'], [WINDOW + 0.02, 'stray']] as const) {
+  for (const [late, said] of [[0, 'perfect'], [0.1, 'good'], [-0.1, 'good'], [WINDOW[HARD] + 0.02, 'stray']] as const) {
     const r = newRun(), n = r.notes[0];
     advance(r, n.t + late);
     assert.equal(pluck(r, n.lanes[0])!.timing, said);
@@ -102,4 +103,32 @@ test('one run takes under four minutes', () => {
 });
 test('a run can start at any place', () => {
   for (let p = 0; p < PLACES.length; p++) { const r = newRun(p); assert.equal(advance(r, STARTS[p] + 0.01)[0].kind, 'place'); assert.equal(placeAt(r.at), p); }
+});
+test('easy is easy: time for every note, never more than two in a second and a half of climax, and both ways of a fork can be told apart', () => {
+  const gap = (level: 0 | 1 | 2) => { const c = makeChart(level).filter(n => !n.rich); return Math.min(...c.slice(1).map((n, i) => (n.t - c[i].t) * barSeconds(n.t))); };
+  assert.ok(gap(EASY) > 0.45 && gap(NORMAL) > 0.45 && gap(HARD) < 0.15);
+  const amount = [EASY, NORMAL, HARD].map(l => makeChart(l as 0 | 1 | 2).filter(n => n.place === HIMMELI).reduce((s, n) => s + n.lanes.length, 0));
+  assert.ok(amount[0] * 4 < amount[2] && amount[1] * 2 < amount[2] && amount[0] < amount[1], String(amount));
+  for (const level of [EASY, NORMAL] as const) { const c = makeChart(level); for (const f of new Set(c.map(n => n.fork))) if (f >= 0) { const way = (rich: boolean) => c.find(n => n.fork === f && n.rich === rich)!; assert.ok(way(false).lanes.every(l => !way(true).lanes.includes(l)), `fork ${f}`); } }
+});
+test('played well, every level is worth five stars, and a slip on easy only steps down', () => {
+  for (const level of [EASY, NORMAL] as const) for (const rich of [false, true]) assert.equal(stars(whole(play({ rich, level, ...sure }))), 5);
+  const r = newRun(0, EASY);
+  r.streak = 70;
+  for (let at = 0; at < 8; at += 0.05) advance(r, at);
+  assert.ok(r.streak === 32 || r.streak === 12, String(r.streak));
+  for (let k = 0; k < 20; k++) assert.equal(pluck(r, 1)?.lost, 0);
+});
+test('where the path splits, playing both sides at once counts for both, on every level and in any order', () => {
+  for (const level of [EASY, NORMAL, HARD] as const) for (const order of [0, 1]) {
+    const f = newRun(0, level).notes.filter(n => n.fork >= 0).map(n => n.fork);
+    for (const fork of new Set(f)) {
+      const r = newRun(0, level), at = Math.min(...r.notes.filter(n => n.fork === fork).map(n => n.t)), pair = r.notes.filter(n => n.fork === fork && n.t === at), keys = pair.sort((a, b) => order ? Number(b.rich) - Number(a.rich) : Number(a.rich) - Number(b.rich)).flatMap(n => n.lanes);
+      assert.equal(pair.length, 2);
+      advance(r, at);
+      for (const k of keys) assert.notEqual(pluck(r, k)!.timing, 'stray', `level ${level}, fork ${fork}, string ${k}`);
+      assert.equal(r.streak, keys.length);
+      assert.equal(pluck(r, keys.at(-1)!)!.timing, 'stray', 'but not twice');
+    }
+  }
 });

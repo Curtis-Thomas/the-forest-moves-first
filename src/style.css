@@ -36,3 +36,5 @@ button:disabled { background:#cbbfa8; color:#5c5046; cursor:default; }
 #dark { position:fixed; inset:0; background:#000; opacity:0; pointer-events:none; }
 .keys { display:flex; gap:10px; margin:4px 0 14px !important; } kbd { font:700 20px/1 system-ui, sans-serif; background:var(--tar); border:3px solid; border-radius:22px; min-width:46px; padding:9px 12px; text-align:center; } .k0 { color:#ffb04a; } .k1 { color:#ff8093; } .k2 { color:#fff0bf; } .k3 { color:#5fe0c4; } .k4 { color:#a596ff; }
 #caps, #times { display:inline-block; transform-origin:left bottom; }
+.levels { border:0; padding:0; margin:0 0 12px; display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; } .levels label { border:2px solid var(--tar); border-radius:10px; padding:8px 12px; cursor:pointer; display:block; } .levels label:has(:checked) { background:var(--tar); color:#fff4dc; } .levels label:has(:focus-visible) { outline:3px solid var(--amber); outline-offset:2px; }
+.levels input { position:absolute; opacity:0; } .levels b { display:block; } .levels span { font-size:13px; } .pale { opacity:.25; } @media (max-width:600px) { .levels { grid-template-columns:1fr; } }

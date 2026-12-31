@@ -33,6 +33,7 @@ const WATER = [[81], [76, 81], [78, 74], [79, 83], [86], [85, 81], [83, 78], [79
 const OLD = [[66, 71], [74], [71, 67], [69], [66, 71], [79, 74], [76, 71], [73, 76]];
 const PEAK = [[81, 86], [85, 81], [83, 86], [86, 83], [90], [88, 85], [86, 90], [91, 86]]; // the great tune, broken open: it climbs to the last bar
 const CLIMB = [[79, 83], [81, 85], [83, 86], [85, 88]]; // the steps up to the peak
+const SOAR = [[66, 74], [73, 76], [74, 71], [71, 74], [69, 78], [76, 73], [74, 78], [74, 79]]; // the French horns rise through the middle of the climax with a song of their own
 const DRUM = /^(boom|clap)/;
 const SWEEP = [0, 1, 2, 3, 4, 3, 2, 1];
 
@@ -90,6 +91,9 @@ export const LAYERS: { name: string; rests?: 'dark' | 'climb'; spans: Span[]; pl
     if (big(b.i) || climbs(b.i)) b.tune(voice, b.tuneNow, -12, big(b.i) ? 0.2 : 0.13);
   } },
   { name: 'trumpets', rests: 'climb', spans: [[BURST, BURST, FADES, END]], play: b => { b.tune('trumpet', b.tuneNow, big(b.i) ? -12 : 0, big(b.i) ? 0.24 : 0.17); if (big(b.i)) { b.tune('trumpet', b.tuneNow, 0, 0.08); b.tune('horn', b.tuneNow, -24, 0.24); } } },
+  { name: 'French horns, soaring', rests: 'dark', spans: [[BURST, BURST, FADES, at(CLOUD, 1)]], play: b => climbs(b.i) ? b.tune('soar', CLIMB, -12, 0.15 + 0.03 * (b.i - HOLD)) : b.tune('soar', SOAR, 0, big(b.i) ? 0.3 : 0.26) },
+  // High and soft, far above everything: voices and violins like light
+  { name: 'heaven', rests: 'climb', spans: [[BURST, BURST, FADES, at(CLOUD, 6)]], play: b => b.chordOn('heaven', 12, big(b.i) ? 0.26 : 0.2) },
   { name: 'bells', rests: 'climb', spans: [[BURST, BURST, END, END + 2]], play: b => { if (b.k % 2 === 0 || big(b.i)) b.add('bells', b.chord.notes[0] + b.up, 0, 0, 0.2); if (big(b.i)) b.add('bells', b.chord.notes[2] + b.up, 0.5, 0, 0.13); } },
   { name: 'glockenspiel', rests: 'climb', spans: [[BURST, BURST + 4, END, END + 4]], play: b => b.sweep('glock', big(b.i) ? 1 : 2, 24, 0.045) },
   { name: 'chimes on the cloud', spans: [[END - 2, END + 2, at(CLOUD, 10), at(HOME, 1)]], play: b => { b.add('chime', b.ladder[[4, 2, 3, 1][b.k % 4]] + 12 + b.up, 0.25, 0, 0.17); b.add('chime', b.ladder[[2, 4, 1, 3][b.k % 4]] + 12 + b.up, 0.625, 0, 0.1); } },
@@ -175,7 +179,7 @@ export function gifts(i: number, times: number): Note[] {
   const up = key(i), chord = chordAt(i), ladder = [...chord.notes, chord.notes[0] + 12, chord.notes[1] + 12];
   if (times > 1) for (const j of [3, 7]) out.push({ voice: 'harp', midi: ladder[j === 3 ? 4 : 3] + 12 + up, at: j / 8, long: 0, v: 0.1 });
   if (times > 2) out.push({ voice: 'violin', midi: chord.notes[2] + 12 + up, at: -0.03, long: 0.95, v: 0.1 });
-  if (times > 3) for (const j of [1, 5]) out.push({ voice: 'glock', midi: ladder[j === 1 ? 2 : 4] + 24 + up, at: j / 8, long: 0, v: 0.04 });
+  if (times > 3) for (const j of [1, 5]) out.push({ voice: 'glock', midi: ladder[j === 1 ? 2 : 4] + 24 + up, at: j / 8, long: 0, v: 0.02 });
   return out;
 }
 /** The last chord, when the door opens. at and long in seconds. */

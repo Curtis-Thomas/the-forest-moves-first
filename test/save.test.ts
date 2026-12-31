@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { add, newSave, readSave } from '../core/save.ts';
 
 test('the list keeps the best five in order', () => {
-  const s = newSave(), one = (mushrooms: number) => add(s, { mushrooms, share: 0.5, streak: 3 });
+  const s = newSave(), one = (mushrooms: number) => add(s, { mushrooms, share: 0.5, streak: 3, level: 1 });
   assert.equal(one(10), 0);
   assert.equal(one(30), 0);
   assert.equal(one(20), 1);

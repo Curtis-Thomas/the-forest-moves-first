@@ -2,13 +2,15 @@
 // A bar has two beats, BOOM (0.0) and CLAP (0.5). The path has five lanes, and every lane is a string of the kantele.
 export const LANES = 5;
 export const CLAP = 0.5;
-export const WINDOW = 0.13, PERFECT = 0.055; // how far from its moment a note may be played, in bars
+export const EASY = 0, NORMAL = 1, HARD = 2; // the three ways to play. Easy needs three strings, one at a time
+export type Level = 0 | 1 | 2;
+export const WINDOW = [0.2, 0.17, 0.13], PERFECT = [0.09, 0.075, 0.055]; // how far from its moment a note may be played, in bars, by level
 export const PHRASE = 4, HEDGE = 0.92; // every fourth bar ends at a gate of trees. What is played on the way there opens it
 export const COMES = 6; // the gate grows out of the ground this many bars before
 export const STARS = [0.1, 0.3, 0.55, 0.75, 0.92]; // the share of all notes it takes. Coming home is always worth one
 export const STREAKS = [12, 32, 64]; // notes in a row for x2, x3 and x4
-export const MISSES = 2; // this many misses in a row end the streak. One alone only costs its own note
-export const STRAYS = 5; // so many strings plucked beside the music, one after the other, end it too
+export const MISSES = [4, 3, 2]; // this many misses in a row cost the streak, by level. One alone only costs its own note
+export const STRAYS = 5; // so many strings plucked beside the music, one after the other, cost it too, but only on Hard
 export const LOST = 4, FREE_BARS = 8; // after so many misses in a row the jacket is turned, and for so many bars every string is right
 
 export type Place = { key: string; name: string; line: string; hint: string; worth: number; strips: number };

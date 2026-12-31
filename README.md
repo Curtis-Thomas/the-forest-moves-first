@@ -12,12 +12,12 @@ One run is the whole game: under four minutes, start to end, and nobody can fail
 **The forest moves, and you play the way open.** Every fourth bar a gate of trees grows across your path. The five lanes are the five strings of a small kantele. Every note you play in time opens the gate a little more. Miss them, and you squeeze through between the branches.
 
 - **Theme:** the way home is rearranged again and again while you are on it. You see each gate long before you reach it, and what you play decides how far it opens.
-- **Forks:** now and then the path splits. The left side is easy, the right side has more strings and more mushrooms. The first string you play decides, and the forest closes the other way.
-- Eight scenes, built like an opera, from one string at a time to three at once. The climax is meant to be very hard. Nobody has to manage it all.
-- A long streak makes every mushroom count more, and more of the orchestra plays. One miss is forgiven. Two in a row end the streak.
+- **Forks:** now and then the path splits. The left side is easy, the right side has more strings and more mushrooms. The first string you play decides, and the forest closes the other way. Playing both at the split counts for both.
+- Eight scenes, built like an opera, from one string at a time to three at once. On Hard the climax is meant to be very hard, and nobody has to manage it all.
+- A long streak makes every mushroom count more, and more of the orchestra plays. One miss is always forgiven. The music never stops or fades because of a miss.
 - Nobody loses. Every run comes home, with one to five stars.
 - The notes and the music are the same in every run, so you can learn them like a piece of music.
-- "Fewer notes" on the first page makes it gentler. The five best baskets are remembered on this device.
+- Three levels. **Easy:** three strings (F, Space, J), one at a time. **Normal:** five strings, sometimes two at once. **Hard:** every note, up to three strings, and very fast at the end. The five best baskets are remembered on this device.
 
 | Key | Does |
 |---|---|
@@ -44,7 +44,7 @@ The night scenes have glowing trees, a fox of light and northern lights. Near th
 - **Aarnivalkea**: the pale flames in Tapio's forest, said to burn over hidden treasure.
 - September is mushroom time, the birches turn gold, cranes fly south, and the nights are dark enough for northern lights again.
 - Chaga from birches was brewed in Finland as a coffee substitute in the war years.
-- The five strings change their tuning with the harmony, which a real kantele cannot do while you play. The instrument you hear is a plucked psaltery, a relative, not a real kantele.
+- The five strings change their tuning with the harmony, which a real kantele cannot do while you play. The strings you play are a harp, a calculated string and the sound of a fingertip, not a recording of a real kantele. In the orchestra a plucked psaltery, a relative, plays the kantele's part.
 
 The game takes liberties: nobody can run over a lake, cloudberries are ripe in late summer and not in September, and all this does not happen in four minutes. Or does it?
 
