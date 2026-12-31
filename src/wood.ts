@@ -151,7 +151,7 @@ function paint() {
     for (const x of [88, 168]) { round(x, 70, 40, [[0, 'rgba(255,232,170,.5)'], [1, 'rgba(255,220,150,0)']]); c.fillStyle = '#ffe9b4'; c.beginPath(); c.arc(x, 70, 23, 0, 7); c.fill(); c.fillStyle = '#2a2018'; c.beginPath(); c.arc(x, 71, 16, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(x - 6, 64, 5.5, 0, 7); c.arc(x + 6, 77, 2.4, 0, 7); c.fill(); }
     c.fillStyle = '#0d2628'; c.beginPath(); c.ellipse(128, 91, 7, 5, 0, 0, 7); c.fill();
   });
-  inBox('shaft', (w, h) => { for (let x = 0; x < w; x++) { const u = x / w * 2 - 1, v = Math.max(0, 1 - Math.abs(u)) ** 1.5 * (0.7 + 0.3 * Math.sin(u * 13) * Math.sin(u * 29 + 1)), g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.3, `rgba(255,255,255,${v})`); g.addColorStop(0.65, `rgba(255,255,255,${v * 0.75})`); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(x, 0, 1.02, h); } });
+  inBox('shaft', (w, h) => { for (let x = 0; x < w; x++) { const u = x / w * 2 - 1, v = Math.max(0, 1 - Math.abs(u)) ** 1.1 * (0.7 + 0.3 * Math.sin(u * 13) * Math.sin(u * 29 + 1)), g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.3, `rgba(255,255,255,${v})`); g.addColorStop(0.65, `rgba(255,255,255,${v * 0.75})`); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(x, 0, 1.02, h); } });
   // Roots that run along the path: a few long ones, each with side roots, and light in them
   inBox('root', (w, h) => {
     const wind = (n: number, x: number) => h / 2 + Math.sin(x / w * 6.283 * (1 + n % 2) + n * 2.1) * (16 + n * 9) + Math.sin(x / w * 6.283 * 3 + n) * 9;
@@ -188,12 +188,12 @@ function tapio(c: CanvasRenderingContext2D, inBox: InBox, sheet: Sheet, shade: (
     // The hill of his shoulders
     const top = (x: number) => { const u = Math.abs(x - 512) / 500; return 205 + 250 * u ** 2 + 420 * u ** 9 + 10 * Math.sin(x * 0.045); };
     q.beginPath(); q.moveTo(20, h); for (let x = 20; x <= 1004; x += 8) q.lineTo(x, top(x) + 12); q.lineTo(1004, h); q.closePath();
-    const g = q.createLinearGradient(0, 200, 0, h); g.addColorStop(0, '#0e4a4c'); g.addColorStop(0.5, '#0a3038'); g.addColorStop(1, '#061c26'); q.fillStyle = g; q.fill();
-    strands(q, 2300, 3, (a, b) => { const x = 14 + a * 996; return [x, top(x) + (1 - b) * 640 * luck(b * 991) - 4, 90 + luck(a * 777 + b) * 130, (x - 512) * 0.09]; }, (b, a) => mixed([8, 44, 52], [46, 150, 138], b * b * (0.55 + 0.45 * luck(a * 313)), 0.8), 5);
+    const g = q.createLinearGradient(0, 200, 0, h); g.addColorStop(0, '#1c4a3c'); g.addColorStop(0.5, '#12332c'); g.addColorStop(1, '#0a2020'); q.fillStyle = g; q.fill();
+    strands(q, 2300, 3, (a, b) => { const x = 14 + a * 996; return [x, top(x) + (1 - b) * 640 * luck(b * 991) - 4, 90 + luck(a * 777 + b) * 130, (x - 512) * 0.09]; }, (b, a) => mixed([12, 42, 38], [84, 138, 104], b * b * (0.55 + 0.45 * luck(a * 313)), 0.8), 5);
     // Light along the shoulders
-    strands(q, 620, 9, a => { const x = 14 + a * 996; return [x, top(x) - 6 + luck(a * 55) * 16, 26 + luck(a * 91) * 64, (x - 512) * 0.07]; }, (b, a) => mixed([70, 196, 176], [170, 255, 226], luck(a * 131), 0.28 + b * 0.32), 3);
-    // Small lights live in the coat
-    for (let n = 0; n < 150; n++) { const x = 40 + luck(n + 7) * 940, y = top(x) + 40 + luck(n + 207) * 560, r = 2 + luck(n + 407) * 4, l = q.createRadialGradient(x, y, 0, x, y, r * 4); l.addColorStop(0, n % 4 ? 'rgba(170,255,225,.85)' : 'rgba(255,226,150,.9)'); l.addColorStop(1, 'rgba(120,255,220,0)'); q.fillStyle = l; q.fillRect(x - r * 4, y - r * 4, r * 8, r * 8); }
+    strands(q, 620, 9, a => { const x = 14 + a * 996; return [x, top(x) - 6 + luck(a * 55) * 16, 26 + luck(a * 91) * 64, (x - 512) * 0.07]; }, (b, a) => mixed([112, 170, 128], [198, 232, 190], luck(a * 131), 0.28 + b * 0.32), 3);
+    // A few small lights live in the coat
+    for (let n = 0; n < 34; n++) { const x = 40 + luck(n + 7) * 940, y = top(x) + 40 + luck(n + 207) * 560, r = 2 + luck(n + 407) * 4, l = q.createRadialGradient(x, y, 0, x, y, r * 4); l.addColorStop(0, 'rgba(255,226,150,.8)'); l.addColorStop(1, 'rgba(255,214,130,0)'); q.fillStyle = l; q.fillRect(x - r * 4, y - r * 4, r * 8, r * 8); }
     // It melts into the forest below
     q.globalCompositeOperation = 'destination-in'; const f = q.createLinearGradient(0, h * 0.62, 0, h * 0.98); f.addColorStop(0, '#000'); f.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = f; q.fillRect(0, 0, w, h);
     const e = q.createLinearGradient(0, 0, w, 0); e.addColorStop(0, 'rgba(0,0,0,0)'); e.addColorStop(0.13, '#000'); e.addColorStop(0.87, '#000'); e.addColorStop(1, 'rgba(0,0,0,0)'); q.fillStyle = e; q.fillRect(0, 0, w, h);
@@ -203,34 +203,34 @@ function tapio(c: CanvasRenderingContext2D, inBox: InBox, sheet: Sheet, shade: (
   inBox('head', (w, h) => {
     const q = sheet(w, h), X = 512, tip = (x: number, y: number) => [x, y] as [number, number];
     // Hair at the sides
-    for (const s of [-1, 1]) strands(q, 260, 20 + s, a => [X + s * (118 + a * 62), 400 + a * 40, 230 + luck(a * 71) * 170, s * (26 + a * 44)], (b, a) => mixed([22, 74, 78], [104, 186, 172], b * luck(a * 17), 0.9), 6);
+    for (const s of [-1, 1]) strands(q, 260, 20 + s, a => [X + s * (118 + a * 62), 400 + a * 40, 230 + luck(a * 71) * 170, s * (26 + a * 44)], (b, a) => mixed([44, 78, 70], [150, 184, 160], b * luck(a * 17), 0.9), 6);
     // The face, like old wood
     const face = new Path2D(); around(face, [[-15, 32], [-16.5, 42], [-15, 54], [-10, 66], [0, 72], [10, 66], [15, 54], [16.5, 42], [15, 32], [0, 27]].map(([x, y]) => [x + 51.2, y + 3] as [number, number]), 10);
-    const g = q.createLinearGradient(330, 300, 690, 760); g.addColorStop(0, '#4d9a8e'); g.addColorStop(0.45, '#23625f'); g.addColorStop(1, '#0f3a40'); q.fillStyle = g; q.fill(face);
+    const g = q.createLinearGradient(330, 300, 690, 760); g.addColorStop(0, '#aeae8a'); g.addColorStop(0.5, '#828c70'); g.addColorStop(1, '#4c665a'); q.fillStyle = g; q.fill(face);
     q.save(); q.clip(face);
-    for (let n = 0; n < 90; n++) { const y = 330 + n * 4.6, d = 20 + luck(n) * 26; q.strokeStyle = n % 3 ? 'rgba(8,40,46,.34)' : 'rgba(150,232,210,.17)'; q.lineWidth = 1.5 + luck(n + 9) * 2; const x = X + (luck(n + 60) - 0.5) * 300; q.beginPath(); q.moveTo(x, y - d * 2); q.bezierCurveTo(x + 8, y, x - 8, y + d, x + 4, y + d * 2.4); q.stroke(); }
-    for (const s of [-1, 1]) { const e = q.createRadialGradient(X + s * 72, 476, 8, X + s * 72, 476, 74); e.addColorStop(0, 'rgba(8,44,50,.6)'); e.addColorStop(0.55, 'rgba(8,44,50,.36)'); e.addColorStop(1, 'rgba(4,26,32,0)'); q.fillStyle = e; q.fillRect(X + s * 72 - 80, 396, 160, 160); }
+    for (let n = 0; n < 90; n++) { const y = 330 + n * 4.6, d = 20 + luck(n) * 26; q.strokeStyle = n % 3 ? 'rgba(50,58,44,.2)' : 'rgba(236,228,190,.2)'; q.lineWidth = 1.5 + luck(n + 9) * 2; const x = X + (luck(n + 60) - 0.5) * 300; q.beginPath(); q.moveTo(x, y - d * 2); q.bezierCurveTo(x + 8, y, x - 8, y + d, x + 4, y + d * 2.4); q.stroke(); }
+    for (const s of [-1, 1]) { const e = q.createRadialGradient(X + s * 72, 476, 8, X + s * 72, 476, 74); e.addColorStop(0, 'rgba(255,214,140,.5)'); e.addColorStop(0.5, 'rgba(120,104,70,.3)'); e.addColorStop(1, 'rgba(70,70,50,0)'); q.fillStyle = e; q.fillRect(X + s * 72 - 80, 396, 160, 160); }
     q.restore();
     // A long straight nose with light on its ridge
     const nose = new Path2D(); around(nose, [[50, 45], [52.4, 45], [53.6, 54], [56, 60.5], [54.5, 63.5], [51.2, 64.5], [47.9, 63.5], [46.4, 60.5], [48.8, 54]], 10);
-    const n1 = q.createLinearGradient(465, 0, 560, 0); n1.addColorStop(0, '#6cc0ae'); n1.addColorStop(0.45, '#3d8a80'); n1.addColorStop(1, '#164a4c'); q.fillStyle = n1; q.fill(nose);
+    const n1 = q.createLinearGradient(465, 0, 560, 0); n1.addColorStop(0, '#d0caa0'); n1.addColorStop(0.45, '#a4a27e'); n1.addColorStop(1, '#6a705a'); q.fillStyle = n1; q.fill(nose);
     // Cheeks catch a little light
-    for (const s of [-1, 1]) { const e = q.createRadialGradient(X + s * 92, 578, 4, X + s * 92, 578, 58); e.addColorStop(0, 'rgba(140,232,208,.34)'); e.addColorStop(1, 'rgba(140,232,208,0)'); q.fillStyle = e; q.fillRect(X + s * 92 - 60, 518, 120, 120); }
+    for (const s of [-1, 1]) { const e = q.createRadialGradient(X + s * 92, 578, 4, X + s * 92, 578, 58); e.addColorStop(0, 'rgba(240,176,130,.42)'); e.addColorStop(1, 'rgba(240,176,130,0)'); q.fillStyle = e; q.fillRect(X + s * 92 - 60, 518, 120, 120); }
     // The grey beard: it falls from cheek to cheek, all the way down
-    strands(q, 2300, 40, (a, b) => { const u = (a - 0.5) * 2, edge = Math.abs(u); return [X + u * 172, 646 - edge ** 2 * 128 + (1 - b) * 30 + luck(a * 333) * 22, (365 - edge ** 1.6 * 190) * (0.62 + luck(a * 91 + b) * 0.42), u * -34 * edge + Math.sin(a * 34 + b * 2) * 20]; }, (b, a) => mixed([30, 88, 94], [200, 234, 218], b * (0.12 + 0.88 * luck(a * 517) ** 1.4), 0.8), 4);
+    strands(q, 2300, 40, (a, b) => { const u = (a - 0.5) * 2, edge = Math.abs(u); return [X + u * 172, 646 - edge ** 2 * 128 + (1 - b) * 30 + luck(a * 333) * 22, (365 - edge ** 1.6 * 190) * (0.62 + luck(a * 91 + b) * 0.42), u * -34 * edge + Math.sin(a * 34 + b * 2) * 20]; }, (b, a) => mixed([84, 116, 106], [232, 240, 224], b * (0.12 + 0.88 * luck(a * 517) ** 1.4), 0.8), 4);
     // Moustache: out from the nose, and down into the beard
     for (const s of [-1, 1]) for (let n = 0; n < 230; n++) {
       const b = n / 230, a = luck(n * 1.9 + s * 5), x = X + s * (4 + a * 34), y = 632 + luck(n * 3.3) * 20, out = 66 + a * 74, down = 70 + luck(n * 7.7) * 90;
-      q.strokeStyle = mixed([66, 130, 128], [218, 244, 228], b * (0.3 + 0.7 * luck(a * 219)), 0.8); q.lineWidth = 2 + luck(n) * 3; q.beginPath(); q.moveTo(x, y); q.bezierCurveTo(x + s * out * 0.55, y - 14, x + s * out, y + 14, x + s * out * 0.94, y + down); q.stroke();
+      q.strokeStyle = mixed([112, 142, 128], [244, 248, 234], b * (0.3 + 0.7 * luck(a * 219)), 0.8); q.lineWidth = 2 + luck(n) * 3; q.beginPath(); q.moveTo(x, y); q.bezierCurveTo(x + s * out * 0.55, y - 14, x + s * out, y + 14, x + s * out * 0.94, y + down); q.stroke();
     }
     // Heavy brows of moss
-    for (const s of [-1, 1]) strands(q, 190, 80 + s, a => [X + s * (22 + a * 108), 418 - Math.sin(a * 3) * 12 + a * a * 40 + luck(a * 99) * 10, 18 + luck(a * 57) * 22, s * (16 + a * 34)], (b, a) => mixed([60, 128, 122], [186, 240, 216], b * luck(a * 401), 0.9), 5);
+    for (const s of [-1, 1]) strands(q, 190, 80 + s, a => [X + s * (22 + a * 108), 426 - Math.sin(a * 3) * 14 + a * a * 14 + luck(a * 99) * 10, 18 + luck(a * 57) * 22, s * (20 + a * 40)], (b, a) => mixed([128, 152, 132], [240, 246, 226], b * luck(a * 401), 0.9), 5);
     // The hat: spruce boughs, layer over layer, with a point that bends a little, and cones and lights in it
     const bough = (x: number, y: number, dx: number, dy: number, b: number, thick: number) => {
       const l = Math.hypot(dx, dy), nx = -dy / l, ny = dx / l;
       const at = (f: number) => tip(x + dx * f, y + dy * f + Math.sin(f * 3.14) * l * -0.1);
       q.strokeStyle = '#0a2c30'; q.lineWidth = 5; q.beginPath(); for (let k = 0; k <= 8; k++) q.lineTo(...at(k / 8)); q.stroke();
-      for (let k = 0; k < l / 3.4; k++) { const f = k / (l / 3.4), [px, py] = at(f), s = k % 2 ? 1 : -1, nl = thick * (1.05 - f * 0.55) * (0.75 + luck(k + x) * 0.5); q.strokeStyle = mixed([10, 58, 56], [128, 236, 198], b * (0.25 + 0.55 * f + 0.3 * luck(k * 3 + y)), 0.95); q.lineWidth = 3; q.beginPath(); q.moveTo(px, py); q.lineTo(px + nx * s * nl * 0.75 + dx / l * nl * 0.8, py + ny * s * nl * 0.75 + dy / l * nl * 0.8); q.stroke(); }
+      for (let k = 0; k < l / 3.4; k++) { const f = k / (l / 3.4), [px, py] = at(f), s = k % 2 ? 1 : -1, nl = thick * (1.05 - f * 0.55) * (0.75 + luck(k + x) * 0.5); q.strokeStyle = mixed([14, 56, 42], [138, 196, 128], b * (0.25 + 0.55 * f + 0.3 * luck(k * 3 + y)), 0.95); q.lineWidth = 3; q.beginPath(); q.moveTo(px, py); q.lineTo(px + nx * s * nl * 0.75 + dx / l * nl * 0.8, py + ny * s * nl * 0.75 + dy / l * nl * 0.8); q.stroke(); }
     };
     const body = new Path2D(); around(body, [[-20, 38], [-14, 27], [-8, 16], [-2, 8], [2, 6], [6, 11], [12, 24], [20, 38], [12, 42], [0, 42.5], [-12, 42]].map(([x, y]) => [x + 51.2, y] as [number, number]), 10, 0.8); q.fillStyle = '#08282c'; q.fill(body);
     for (let t = 0; t < 9; t++) for (let k = 0; k < 4 + t * 1.7; k++) {
@@ -240,24 +240,24 @@ function tapio(c: CanvasRenderingContext2D, inBox: InBox, sheet: Sheet, shade: (
     // Antler like branches out of the hat, so he is a king as well
     const branch = (x: number, y: number, a: number, l: number, thick: number, deep: number) => {
       const ex = x + Math.cos(a) * l, ey = y + Math.sin(a) * l, bx = (x + ex) / 2 + Math.sin(a) * l * 0.12, by = (y + ey) / 2 - Math.cos(a) * l * 0.12;
-      q.strokeStyle = '#4fae9e'; q.lineWidth = thick; q.beginPath(); q.moveTo(x, y); q.quadraticCurveTo(bx, by, ex, ey); q.stroke();
-      q.strokeStyle = 'rgba(160,250,222,.75)'; q.lineWidth = Math.max(1.4, thick * 0.26); q.beginPath(); q.moveTo(x - thick * 0.25, y - thick * 0.2); q.quadraticCurveTo(bx - thick * 0.25, by - thick * 0.25, ex, ey); q.stroke();
+      q.strokeStyle = '#8a9478'; q.lineWidth = thick; q.beginPath(); q.moveTo(x, y); q.quadraticCurveTo(bx, by, ex, ey); q.stroke();
+      q.strokeStyle = 'rgba(222,232,196,.75)'; q.lineWidth = Math.max(1.4, thick * 0.26); q.beginPath(); q.moveTo(x - thick * 0.25, y - thick * 0.2); q.quadraticCurveTo(bx - thick * 0.25, by - thick * 0.25, ex, ey); q.stroke();
       if (deep > 0) { const up = Math.cos(a) < 0 ? 1 : -1; branch(ex, ey, a + up * 0.42, l * 0.72, thick * 0.66, deep - 1); branch(bx, by, a + up * 0.95, l * 0.52, thick * 0.55, deep - 2); if (deep > 1) branch(ex, ey, a - up * 0.38, l * 0.55, thick * 0.55, deep - 2); }
       else { const g = q.createRadialGradient(ex, ey, 0, ex, ey, 11); g.addColorStop(0, 'rgba(236,255,214,.95)'); g.addColorStop(0.35, 'rgba(150,255,220,.4)'); g.addColorStop(1, 'rgba(120,255,220,0)'); q.fillStyle = g; q.fillRect(ex - 11, ey - 11, 22, 22); }
     };
     q.globalCompositeOperation = 'destination-over';
     for (const s of [-1, 1]) { branch(X + s * 128, 262, s < 0 ? Math.PI + 0.42 : -0.42, 132, 21, 3); branch(X + s * 96, 210, s < 0 ? Math.PI + 0.92 : -0.92, 72, 13, 1); }
     q.globalCompositeOperation = 'source-over';
-    for (let n = 0; n < 26; n++) { const f = luck(n + 3), x = X + (luck(n + 43) - 0.5) * 2 * (20 + 190 * f), y = 80 + f * 310, r = 13, g = q.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, n % 3 ? 'rgba(190,255,230,.95)' : 'rgba(255,222,140,.95)'); g.addColorStop(0.3, 'rgba(150,255,220,.35)'); g.addColorStop(1, 'rgba(120,255,220,0)'); q.fillStyle = g; q.fillRect(x - r, y - r, r * 2, r * 2); }
+    for (let n = 0; n < 9; n++) { const f = luck(n + 3), x = X + (luck(n + 43) - 0.5) * 2 * (20 + 190 * f), y = 80 + f * 310, r = 13, g = q.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(255,226,150,.9)'); g.addColorStop(0.3, 'rgba(255,214,130,.3)'); g.addColorStop(1, 'rgba(255,214,130,0)'); q.fillStyle = g; q.fillRect(x - r, y - r, r * 2, r * 2); }
     c.globalAlpha = 0.6; shade(c, q.canvas, 34, 0, 0, '#36bfa8'); c.globalAlpha = 1;
     c.drawImage(q.canvas, 0, 0);
   });
   // His eyes, wide and mild, painted apart so that they can open
   inBox('lids', (w, h) => { for (const s of [-1, 1]) {
     const x = w / 2 + s * 108, g = c.createRadialGradient(x, 64, 0, x, 64, 62); g.addColorStop(0, 'rgba(255,240,190,.5)'); g.addColorStop(1, 'rgba(255,214,150,0)'); c.fillStyle = g; c.fillRect(x - 64, 0, 128, h);
-    const eye = new Path2D(); eye.moveTo(x - 42, 72); eye.bezierCurveTo(x - 26, 22, x + 26, 22, x + 42, 72); eye.bezierCurveTo(x + 22, 84, x - 22, 84, x - 42, 72); // smiling: high above, and lifted from below
-    c.fillStyle = '#f3efd4'; c.fill(eye); c.save(); c.clip(eye); c.fillStyle = '#7a5a30'; c.beginPath(); c.arc(x - s * 3, 60, 22, 0, 7); c.fill(); c.fillStyle = '#c08a45'; c.beginPath(); c.arc(x - s * 3, 65, 15, 0, 7); c.fill(); c.fillStyle = '#1d1712'; c.beginPath(); c.arc(x - s * 3, 60, 11.5, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(x - s * 3 - 7, 52, 5, 0, 7); c.fill(); c.restore();
-    c.strokeStyle = '#1b5552'; c.lineWidth = 5; c.beginPath(); c.moveTo(x - 43, 72); c.bezierCurveTo(x - 26, 20, x + 26, 20, x + 43, 72); c.stroke(); c.lineWidth = 2.5; for (const d of [6, 13]) { c.beginPath(); c.moveTo(x + s * 46, 66 + d * 0.6); c.lineTo(x + s * 60, 60 + d * 1.7); c.stroke(); } // laughter lines
+    const eye = new Path2D(); eye.moveTo(x - 42, 72); eye.bezierCurveTo(x - 28, 32, x + 28, 32, x + 42, 72); eye.bezierCurveTo(x + 22, 84, x - 22, 84, x - 42, 72); // smiling: high above, and lifted from below
+    c.fillStyle = '#f3efd4'; c.fill(eye); c.save(); c.clip(eye); c.fillStyle = '#a87428'; c.beginPath(); c.arc(x - s * 3, 60, 26, 0, 7); c.fill(); c.fillStyle = '#f0b850'; c.beginPath(); c.arc(x - s * 3, 65, 18, 0, 7); c.fill(); c.fillStyle = '#1d1712'; c.beginPath(); c.arc(x - s * 3, 60, 11.5, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(x - s * 3 - 7, 52, 5, 0, 7); c.fill(); c.restore();
+    c.strokeStyle = '#5c5a42'; c.lineWidth = 5; c.beginPath(); c.moveTo(x - 43, 72); c.bezierCurveTo(x - 28, 30, x + 28, 30, x + 43, 72); c.stroke(); c.lineWidth = 2.5; for (const d of [6, 13]) { c.beginPath(); c.moveTo(x + s * 46, 66 + d * 0.6); c.lineTo(x + s * 60, 60 + d * 1.7); c.stroke(); } // laughter lines
   } });
 }
 
@@ -318,16 +318,16 @@ export function makeWood(): Scene {
 
   function birches(now: Now, much: number) {
     const { at, seconds, zOf } = now, bar = Math.floor(at), high = 0.45 + 0.55 * soft(5, 9, at), calm = now.soft ? 0.6 : 1;
-    // Slanting light between the trees, from the low sun on the left
-    for (let i = bar - 1; i < bar + 9; i++) for (const s of [-1, 1]) for (const k of [0, 1]) {
-      const a = luck(i * 5 + k * 3 + s), z = zOf(i) - k * 4 + a * 2, near = soft(5, -4, z) * soft(-74, -50, z);
-      put('shaft', s * (6.4 + a * 7) + 2, 5.6, z, 3.2 + a * 2.6, 17, { as: As.floats, lean: 0.62, add: 1, tint: SUNNY, alpha: much * near * high * calm * (0.42 + 0.1 * Math.sin(seconds * 0.35 + a * 20)) });
+    // Slanting light between the trees, from the low sun on the left. Few and slim, and none right in front of the eye: every one fills a large part of the picture
+    for (let i = bar - 1; i < bar + 9; i++) for (const s of [-1, 1]) {
+      const a = luck(i * 5 + s), z = zOf(i) - (s > 0 ? 4 : 0) + a * 2, near = soft(-3, -13, z) * soft(-74, -50, z);
+      put('shaft', s * (6.4 + a * 7) + 2, 5.6, z, 2.9 + a * 2.2, 14.5, { as: As.floats, lean: 0.62, add: 1, tint: SUNNY, alpha: much * near * high * calm * (0.56 + 0.12 * Math.sin(seconds * 0.35 + a * 20)) });
     }
-    put('glow', -13, 8, -90, 74, 46, { as: As.floats, add: 1, tint: SUNNY, alpha: much * 0.26 * high * calm });
+    put('glow', -13, 8, -90, 60, 38, { as: As.floats, add: 1, tint: SUNNY, alpha: much * 0.3 * high * calm });
     // and warm pools of it on the ground
     for (let i = bar - 1; i < bar + 8; i++) for (const s of [-1, 1]) { const a = luck(i * 3 + s * 7), z = zOf(i) - a * 6; put('glow', s * (8 + a * 2.6), 0.045, z, 5.5 + a * 3, 12, { as: As.lies, lean: -0.5, add: 1, tint: SUNNY, alpha: much * high * calm * 0.34 * soft(7, 0, z) }); }
     // Golden seeds that hang in the air
-    for (let k = 0; k < 120; k++) {
+    for (let k = 0; k < 90; k++) {
       const a = luck(k), b = luck(k + 200), c = luck(k + 400), z = 5 - (((c * 46 - at * 8.6) % 46) + 46) % 46, x = (b - 0.5) * 30 + Math.sin(seconds * 0.3 + k) * 0.7, side = soft(5, 6.5, Math.abs(x)), size = 0.42 + a * 0.5;
       put('glow', x, 0.5 + a * 5 + Math.sin(seconds * 0.5 + k * 2) * 0.4, z, size, size, { as: As.floats, add: 0.8, tint: SEED, alpha: much * side * 0.85 * (0.6 + 0.4 * Math.sin(seconds * 1.3 + k)) * high });
     }
@@ -362,8 +362,9 @@ export function makeWood(): Scene {
       put('glow', x, 15 + y * 0.5, z - 3, 74, 56, { as: As.floats, add: 1, tint: NIGHT, alpha: a * (0.2 + 0.16 * full) * calm });
       put('coat', x, y - 5.5, z, 37 + breath * 0.25, 27.5 + breath * 0.3, { tint: tone.setScalar(light).clone(), alpha: a, live: 1 });
       put('head', x, y + 1.6 + breath * 0.14, z + 0.5, 25, 25, { lean: nod, tint: tone.setScalar(light).clone(), alpha: a, live: 1 });
-      const open = soft(WAKES + 8, WAKES + 10.5, at) * (Math.sin(seconds * 0.7) > 0.992 ? 0.1 : 1);
-      put('lids', x + nod * 13, y + 1.6 + breath * 0.14 + 25 * (1 - 480 / 1024), z + 0.8, 6.6, 2.7 * open, { as: As.floats, lean: nod, add: 0, alpha: a * open });
+      const open = (0.8 + 0.2 * soft(WAKES + 8, WAKES + 10.5, at)) * (Math.sin(seconds * 0.7) > 0.992 ? 0.1 : 1);
+      put('lids', x + nod * 13, y + 1.6 + breath * 0.14 + 25 * (1 - 480 / 1024), z + 0.8, 6.6, 2.7 * open, { as: As.floats, lean: nod, add: 0, alpha: much * soft(0, 0.12, rise) * (1 - leave) });
+      for (const s of [-1, 1]) put('glow', x + s * 1.86, y + 1.6 + breath * 0.14 + 25 * (1 - 480 / 1024), z + 1, 4.6, 3.8, { as: As.floats, add: 1, tint: SEED, alpha: much * soft(0, 0.1, rise) * (1 - leave) * (0.85 - 0.5 * soft(0.5, 1, rise)) * calm }); // they shine softly from the first moment
       // Lights go up from him
       for (let k = 0; k < 46; k++) { const p = (luck(k) + seconds * (0.02 + luck(k + 60) * 0.03)) % 1, s = 0.35 + luck(k + 90) * 0.5; put('glow', x + (luck(k + 30) - 0.5) * 44 + Math.sin(seconds * 0.4 + k) * 1.5, y + 2 + p * 27, z + 2, s, s, { as: As.floats, add: 0.9, tint: k % 4 ? NIGHT : SEED, alpha: a * full * Math.sin(p * Math.PI) * 0.8 }); }
     }

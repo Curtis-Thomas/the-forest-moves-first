@@ -1,15 +1,18 @@
-import { EASY, HARD, CLOUD, HIMMELI, HOME_ROW, PLACES, STARS, STARTS, STREAKS, placeAt, type Level } from '../core/balance.ts';
+import { EASY, HARD, CLOUD, HIMMELI, HOME_ROW, PLACES, STARS, STREAKS, placeAt, type Level } from '../core/balance.ts';
 import { add, isOpen, readSave } from '../core/save.ts';
 import { advance, newRun, pluck, share, stars, times, whole, type Run } from '../core/run.ts';
 import { bake, makeSound, record } from './sound.ts';
 import { makeView } from './view.ts';
+import notes from './notes.json';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const query = new URLSearchParams(location.search), from = import.meta.env.DEV ? Number(query.get('place') ?? 0) : 0;
 const KEEP = 'the-forest-moves-first-strings';
 const stored = () => { try { return localStorage.getItem(KEEP); } catch { return null; } };
 const save = readSave(stored());
-const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(save)); } catch { /* a private window: it lasts until the page is closed */ } };
+const watch = import.meta.env.DEV && query.has('watch'); // ?watch=3: the game plays that level by itself, and nothing is remembered
+if (watch) Object.assign(save, { level: Number(query.get('watch')) as Level, runs: 1 });
+const keep = () => { if (watch) return; try { localStorage.setItem(KEEP, JSON.stringify(save)); } catch { /* a private window: it lasts until the page is closed */ } };
 if (matchMedia('(prefers-reduced-motion: reduce)').matches && !stored()) save.soft = true;
 
 const touchy = matchMedia('(pointer: coarse)').matches, NAMES = ['D', 'F', 'Space', 'J', 'K'];
@@ -23,9 +26,9 @@ function fresh() { return newRun(from, save.level); }
 function to(next: State) { state = next; since = performance.now(); $('hud').hidden = next === 'kitchen' || next === 'story'; }
 
 function say(big: string, small = '', ms = 1200) {
-  const s = $('say');
-  s.children[0].textContent = big;
-  s.children[1].textContent = small;
+  const s = $('say'), [b, line] = s.firstElementChild!.children;
+  b.textContent = big;
+  line.textContent = small;
   s.getAnimations().forEach(a => a.cancel());
   s.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none', offset: 0.08 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { duration: ms, fill: ms === Infinity ? 'forwards' : 'none' });
 }
@@ -45,7 +48,7 @@ function float(text: string, timing = false) {
 
 const shown = (part: number) => '★'.repeat(stars(part)) + '☆'.repeat(5 - stars(part)) + (part === 1 ? ' ✦' : ''); // the spark: every single mushroom
 const percent = (part: number) => `${Math.floor(part * 100)}%`;
-function page(html: string) { $('page').innerHTML = html; $('card').hidden = false; $('page').querySelector<HTMLElement>('[data-first]')?.focus(); }
+function page(html: string, look = '') { $('page').innerHTML = html; $('card').className = look; $('card').hidden = false; $('page').querySelector<HTMLElement>('[data-first]')?.focus(); }
 
 const LEVELS = [['Easy', 'three strings, one at a time'], ['Normal', 'five strings, sometimes two'], ['Hard', 'every note, and the forest can close the way'], ['Impossible', 'begins where Hard ends. Good luck']];
 const open = (k: number) => isOpen(save, k as Level) || (import.meta.env.DEV && location.search.includes('all')); // ?all: for testing
@@ -79,12 +82,18 @@ function talk(words: Words, last: string, then: () => void, n = 0) {
   if (n >= words.length) return then();
   to('story');
   const [who, what] = words[n];
-  page(`${who ? `<h2>${who}</h2>` : ''}<p class="aino">${what}</p><div class="row"><button id="next" data-first>${n === words.length - 1 ? last : 'Next'}</button></div>`);
+  page(`${who ? `<h2>${who}</h2>` : ''}<p class="aino">${what}</p><div class="row"><button id="next" data-first>${n === words.length - 1 ? last : 'Next'}</button></div>`, 'story');
   $('next').onclick = () => talk(words, last, then, n + 1);
 }
+/** The sounds are fetched while the first page is read, and played from the cache of the browser. The same files as in loadBank. */
+const FILES = ['music.mp3', 'last.mp3', 'bdrum.mp3', 'shimmer.mp3', 'rain.mp3', ...['kantele', 'harp', 'glock', 'chime', 'clarinet', 'violin'].flatMap(v => (notes as unknown as Record<string, [string, number][]>)[v]?.map(([f]) => f) ?? [])], BYTES = 8.2e6;
+let loaded = 0;
+const fetched = Promise.all(FILES.map(async f => {
+  try { const r = (await fetch(`audio/${f}`)).body!.getReader(); for (let p = await r.read(); !p.done; p = await r.read()) loaded += p.value.length; } catch { /* makeSound tries again */ }
+}));
 let opening: Promise<void> | null = null;
 async function out() {
-  opening ??= makeSound().then(s => { sound = s; s.mix.volume(save.music, save.sounds); });
+  opening ??= fetched.then(makeSound).then(s => { sound = s; s.mix.volume(save.music, save.sounds); });
   if (save.runs) ready(); else talk(BEFORE, 'Drink', ready);
   await opening;
 }
@@ -96,14 +105,18 @@ function ready() {
   run = fresh();
   to('ready');
   hud();
-  hold('Press any key to run', touchy ? 'Tap a string when its light reaches the ring' : run.level === EASY ? 'F  Space  J: play a string when its light reaches the ring' : 'D  F  Space  J  K: play a string when its light reaches the ring');
+  hold(touchy ? 'Tap to run' : 'Press any key to run', touchy ? 'Tap a string when its light reaches the ring' : run.level === EASY ? 'F  Space  J: play a string when its light reaches the ring' : 'D  F  Space  J  K: play a string when its light reaches the ring');
 }
+let waiting = false;
 async function set() {
-  if (performance.now() - since < 250) return; // the key that closed the page is not the one that starts the run
-  since = performance.now();
-  await opening;
+  if (waiting || performance.now() - since < 250) return; // the key that closed the page is not the one that starts the run
+  waiting = true;
+  try {
+    if (!sound) hold('Just a moment', 'You run as soon as the music is here');
+    await opening;
+    if (state === 'ready') await sound?.ctx.resume();
+  } finally { waiting = false; }
   if (state !== 'ready' || !sound) return;
-  await sound.ctx.resume();
   quiet();
   sound.start(run.at);
   to('running');
@@ -116,7 +129,7 @@ function pause() {
   $('on').onclick = () => { $('card').hidden = true; to('running'); void sound!.ctx.resume(); };
   $('stop').onclick = () => { void sound!.ctx.resume(); sound!.mix.quiet(); sound!.mix.stop(); run = fresh(); kitchen(); };
 }
-/** The last steps to the door. Then warm light, and the kitchen. */
+/** The last steps to the door. Then the evening gets warm and dim, and the house stays in sight. */
 let arrived = 0;
 function end() {
   to('arriving');
@@ -165,6 +178,7 @@ function closeIn(dt: number) {
   wood.forEach((w, k) => { w.style.visibility = shut > 0.004 ? 'visible' : 'hidden'; w.style.transform = `translateX(${(k ? 1 : -1) * out}%)`; });
   if (state === 'running' && run.trust < 0.4 && warned !== run) { warned = run; say('The forest is closing in', 'Play, and it opens again', 2200); }
 }
+const WARM = ['The basket is light, but supper is warm.', 'Enough for a small pot of soup.', 'A good basket. Aino takes out the big pan.', 'The forest liked your song.', 'The whole forest came to listen.'];
 function result() {
   to('kitchen');
   const part = whole(run), now = add(save, { mushrooms: run.basket, share: part, streak: run.longest, level: run.level });
@@ -172,15 +186,15 @@ function result() {
   save.hard ||= run.level >= HARD;
   save.runs++;
   keep();
-  page(`<h1>${now === 0 ? 'Your best basket' : 'A full basket'}</h1><p class="big"><b>${run.basket}</b> mushrooms <span class="stars">${shown(part)}</span></p>
-    <p>You played <b>${percent(part)}</b> of the music. Longest streak: <b>${run.longest}</b>. Perfectly in time: <b>${percent(run.played ? run.perfect / run.played : 0)}</b>.</p>
-    <div class="result">${PLACES.map((p, i) => `<div>${p.name}<br><b>${percent(share(run, i))}</b></div>`).join('')}</div>${opened ? '<p><b>You came home on Hard. Impossible is open now.</b></p>' : ''}${list(now)}${CHOOSE()}
-    <div class="row"><button id="go" data-first>Go out again</button>${SETTINGS()}</div>`);
+  page(`<div class="hero"><h1>${now === 0 ? 'Your best basket' : 'Home again'}</h1><p class="big"><b>${run.basket}</b> mushrooms</p><p class="stars">${shown(part)}</p><p class="aino">${part === 1 ? 'Every single mushroom. Even Tapio smiles.' : WARM[Math.max(0, stars(part) - 1)]}</p>${opened ? '<p><b>You came home on Hard. Impossible is open now.</b></p>' : ''}</div>
+    <p class="facts">You played <b>${percent(part)}</b> of the music. Longest streak: <b>${run.longest}</b>. Perfectly in time: <b>${percent(run.played ? run.perfect / run.played : 0)}</b>.</p>
+    <div class="result">${PLACES.map((p, i) => `<div>${p.name}<b>${percent(share(run, i))}</b></div>`).join('')}</div>${list(now)}${CHOOSE()}
+    <div class="row"><button id="go" data-first>Go out again</button>${SETTINGS()}</div>`, 'supper');
   settings();
 }
 
 function hud() {
-  $('caps').textContent = String(Math.round(run.basket));
+  $('caps').textContent = String(Math.round(run.basket)); $('caps').nextElementSibling!.textContent = Math.round(run.basket) === 1 ? 'mushroom' : 'mushrooms';
   $('times').textContent = times(run) > 1 ? `x${times(run)}` : '';
   const part = whole(run);
   $('hud').classList.toggle('away', placeAt(run.at) === CLOUD || placeAt(run.at) === HIMMELI);
@@ -201,7 +215,8 @@ function catchUp() {
     if (e.kind === 'place') {
       const p = placeAt(e.row), here = run;
       if (p !== HIMMELI) say(PLACES[p].name, PLACES[p].line, 3000);
-      if (PLACES[p].hint) setTimeout(() => { if (state === 'running' && run === here && placeAt(run.at) === p) say('', PLACES[p].hint, 3400); }, 3100);
+      if (p === 0) setTimeout(() => { if (state === 'running' && run === here && placeAt(run.at) === p) say('', PLACES[1].hint, 3400); }, 7000); // the second gate closes just then
+      if (PLACES[p].hint && p !== 1 && !(p === 2 && run.level === EASY)) setTimeout(() => { if (state === 'running' && run === here && placeAt(run.at) === p) say('', PLACES[p].hint, 3400); }, 3100);
     }
     if (e.kind === 'closed') { hud(); return closed(); }
     if (e.kind === 'home') { hud(); return end(); }
@@ -235,11 +250,13 @@ addEventListener('keydown', e => {
   }
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
-// Every finger plays: the screen is five strings wide.
-$('view').addEventListener('pointerdown', e => { if (state === 'ready') void set(); else press(Math.max(0, Math.min(4, Math.floor(e.clientX / innerWidth * 5)))); });
+// Every finger plays the string whose ring is nearest, and the outer strings reach to the edges of the screen.
+$('view').addEventListener('pointerdown', e => { if (state === 'ready') void set(); else press([0, 1, 2, 3, 4].reduce((a, k) => (Math.abs(view.ringX(k) - e.clientX) < Math.abs(view.ringX(a) - e.clientX) ? k : a), 0)); });
+addEventListener('pointerup', () => { if (state === 'ready') void sound?.ctx.resume(); }); // on some phones only a lifted finger may start the sound
 
 let last = performance.now();
 function frame(t: number) {
+  if ((state === 'kitchen' || state === 'story' || state === 'paused') && t - last < (top === self && !document.hasFocus() ? 250 : 30)) return void requestAnimationFrame(frame); // behind a page half the pictures are enough, and in a forgotten window only a few
   const dt = Math.min(0.1, Math.max(0, (t - last) / 1000));
   last = t;
   if (state === 'running') {
@@ -248,6 +265,8 @@ function frame(t: number) {
     if (state === 'running') sound!.mix.rain(view.rain());
     hud();
   }
+  $('load').hidden = !!sound || state !== 'ready';
+  if (!sound) $('loaded').style.width = `${Math.min(96, loaded / BYTES * 96)}%`; // the rest is tuning the strings
   if (state === 'arriving') arrive(dt);
   if (state === 'closing') lostWay(dt);
   closeIn(dt);
@@ -258,3 +277,4 @@ function frame(t: number) {
 kitchen();
 requestAnimationFrame(frame);
 if (import.meta.env.DEV) Object.assign(window, { peek: () => ({ run, state, save, sound }), press, bot(late = 0) { const t = setInterval(() => { if (state !== 'running') return; const at = sound!.at(); for (let i = run.first; i >= 0 && i < run.notes.length && run.notes[i].t <= at + 0.02; i++) { const n = run.notes[i]; if (!n.done && !n.closed && n.t + late <= at + 0.01) n.lanes.forEach((l, j) => { if (!n.hit[j]) press(l); }); } }, 6); return t; }, record, bake }); // for the test in a real browser
+if (watch) { (window as unknown as { bot: () => void }).bot(); void out(); }

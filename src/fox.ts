@@ -42,23 +42,25 @@ const FUR: Tint = (_, up) => up > 0 ? lerp('#ea6c22', GOLD, up) : lerp('#ea6c22'
 
 let shapes: ReturnType<typeof build> | null = null;
 function build() {
-  const body = loft([[-0.72, 1.12, 0.03, 0.04], [-0.64, 1.08, 0.12, 0.15], [-0.44, 0.97, 0.185, 0.25], [-0.2, 0.93, 0.18, 0.24], [0.08, 0.95, 0.145, 0.185], [0.32, 0.96, 0.15, 0.185], [0.54, 0.95, 0.165, 0.2], [0.7, 0.97, 0.11, 0.14], [0.8, 1, 0.02, 0.03]], FUR);
+  const body = loft([[-0.74, 0.92, 0.03, 0.04], [-0.66, 0.87, 0.15, 0.18], [-0.46, 0.75, 0.225, 0.29], [-0.2, 0.72, 0.215, 0.27], [0.08, 0.755, 0.17, 0.2], [0.32, 0.765, 0.18, 0.205], [0.54, 0.755, 0.195, 0.225], [0.72, 0.77, 0.13, 0.155], [0.82, 0.79, 0.02, 0.03]], FUR);
   // Neck and head, around the root of the neck
-  const neck = loft([[0.42, -0.1, 0.03, 0.04], [0.22, -0.09, 0.12, 0.15], [0.02, -0.005, 0.172, 0.215], [-0.14, 0.11, 0.145, 0.185], [-0.28, 0.21, 0.118, 0.14], [-0.4, 0.27, 0.06, 0.07]], (_, up) => lerp(up > 0 ? '#ea6c22' : CREAM, up > 0 ? GOLD : '#ea6c22', up > 0 ? up : ramp(-0.55, 0.1, up)));
-  const ruff = loft([[0.06, -0.22, 0.02, 0.02], [-0.02, -0.12, 0.11, 0.15], [-0.15, 0, 0.12, 0.16], [-0.3, 0.11, 0.05, 0.08], [-0.34, 0.13, 0.01, 0.01]], () => new THREE.Color(CREAM), 24, 18);
-  const head = loft([[-0.12, 0.3, 0.02, 0.02], [-0.17, 0.3, 0.115, 0.11], [-0.29, 0.31, 0.15, 0.125], [-0.4, 0.29, 0.125, 0.1], [-0.47, 0.262, 0.078, 0.068], [-0.56, 0.235, 0.05, 0.047], [-0.645, 0.22, 0.034, 0.032], [-0.665, 0.22, 0.004, 0.004]],
-    (z, up, side) => z < -0.635 ? new THREE.Color('#1c1014') : lerp(CREAM, lerp('#ea6c22', GOLD, up).getStyle(), ramp(-0.35, 0.2, up - Math.abs(side) * 0.25 * ramp(-0.3, -0.5, z))), 44);
-  const ear = loft([[-0.03, 0, 0.1, 0.06], [0.08, 0.004, 0.098, 0.05], [0.2, 0.014, 0.062, 0.03], [0.33, 0.025, 0.005, 0.005]], z => lerp('#e8702a', '#2c1418', ramp(0.1, 0.22, z)), 16, 14).rotateX(-Math.PI / 2);
+  const neck = loft([[0.46, -0.1, 0.03, 0.04], [0.24, -0.1, 0.17, 0.18], [0.02, -0.03, 0.225, 0.245], [-0.14, 0.05, 0.215, 0.23], [-0.28, 0.11, 0.17, 0.175], [-0.4, 0.15, 0.07, 0.08]], (_, up) => lerp(up > 0 ? '#ea6c22' : CREAM, up > 0 ? GOLD : '#ea6c22', up > 0 ? up : ramp(-0.55, 0.1, up)));
+  const ruff = loft([[0.06, -0.24, 0.02, 0.02], [-0.04, -0.16, 0.15, 0.17], [-0.17, -0.06, 0.18, 0.19], [-0.32, 0.03, 0.09, 0.1], [-0.38, 0.06, 0.01, 0.01]], () => new THREE.Color(CREAM), 24, 18);
+  const head = loft([[-0.1, 0.3, 0.02, 0.02], [-0.17, 0.3, 0.145, 0.12], [-0.28, 0.305, 0.18, 0.132], [-0.39, 0.285, 0.135, 0.102], [-0.47, 0.258, 0.08, 0.068], [-0.59, 0.23, 0.048, 0.045], [-0.7, 0.214, 0.031, 0.03], [-0.725, 0.214, 0.004, 0.004]],
+    (z, up, side) => z < -0.69 ? new THREE.Color('#1c1014') : lerp(CREAM, lerp('#ea6c22', GOLD, up).getStyle(), ramp(-0.35, 0.2, up - Math.abs(side) * 0.25 * ramp(-0.3, -0.5, z))), 44);
+  const ear = loft([[-0.03, 0, 0.1, 0.06], [0.07, 0.004, 0.096, 0.05], [0.17, 0.014, 0.06, 0.03], [0.28, 0.022, 0.005, 0.005]], z => lerp('#e8702a', '#2c1418', ramp(0.07, 0.19, z)), 16, 14).rotateX(-Math.PI / 2);
+  // White cheeks: a tuft of fur on each side, out and back
+  const cheek = loft([[-0.08, 0, 0.02, 0.02], [0, 0, 0.075, 0.085], [0.1, 0, 0.055, 0.065], [0.21, 0, 0.004, 0.004]], z => lerp('#fff4e2', CREAM, z * 5), 12, 12);
   const eye = new THREE.SphereGeometry(0.022, 10, 8);
   eye.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: eye.attributes.position.count }, () => [0.02, 0.01, 0.015]).flat(), 3));
   // Legs hang down from their joint: along z here, turned to point down
   const down = (g: THREE.BufferGeometry) => g.rotateX(Math.PI / 2), sock = (from: number): Tint => z => lerp('#e2611f', DARK, ramp(from, from + 0.16, z));
   return {
-    body, neck, ruff, head, ear, eye,
-    armUp: down(loft([[-0.12, 0, 0.02, 0.03], [-0.04, 0, 0.075, 0.12], [0.12, 0.01, 0.07, 0.1], [0.3, 0.01, 0.045, 0.052], [0.42, 0, 0.036, 0.04], [0.46, 0, 0.01, 0.01]], sock(0.24), 20, 14)),
-    armLow: down(loft([[-0.04, 0, 0.01, 0.01], [0, 0, 0.036, 0.04], [0.2, 0, 0.027, 0.03], [0.36, -0.01, 0.03, 0.034], [0.42, -0.04, 0.042, 0.06], [0.455, -0.05, 0.015, 0.03]], () => new THREE.Color(DARK), 20, 12)),
-    thigh: down(loft([[-0.16, 0, 0.02, 0.04], [-0.06, 0, 0.09, 0.17], [0.1, -0.01, 0.092, 0.165], [0.28, -0.01, 0.058, 0.09], [0.4, 0, 0.04, 0.05], [0.44, 0, 0.01, 0.01]], sock(0.32), 20, 14)),
-    shank: down(loft([[-0.04, 0, 0.01, 0.01], [0, 0, 0.04, 0.05], [0.14, 0.08, 0.034, 0.042], [0.25, 0.13, 0.03, 0.04], [0.38, 0.08, 0.026, 0.03], [0.5, 0.03, 0.03, 0.034], [0.545, -0.01, 0.042, 0.062], [0.58, -0.02, 0.015, 0.03]], () => new THREE.Color(DARK), 24, 12)),
+    body, neck, ruff, head, ear, cheek, eye,
+    armUp: down(loft([[-0.14, 0, 0.02, 0.03], [-0.05, 0, 0.1, 0.15], [0.09, 0.01, 0.095, 0.13], [0.22, 0.01, 0.07, 0.08], [0.31, 0, 0.056, 0.06], [0.35, 0, 0.01, 0.01]], sock(0.17), 20, 14)),
+    armLow: down(loft([[-0.05, 0, 0.01, 0.01], [0, 0, 0.056, 0.06], [0.15, 0, 0.047, 0.05], [0.27, -0.01, 0.047, 0.05], [0.325, -0.04, 0.06, 0.078], [0.36, -0.05, 0.02, 0.035]], () => new THREE.Color(DARK), 20, 12)),
+    thigh: down(loft([[-0.17, 0, 0.02, 0.04], [-0.07, 0, 0.115, 0.19], [0.07, -0.01, 0.12, 0.185], [0.2, -0.01, 0.085, 0.12], [0.3, 0, 0.06, 0.07], [0.35, 0, 0.01, 0.01]], sock(0.24), 20, 14)),
+    shank: down(loft([[-0.05, 0, 0.01, 0.01], [0, 0, 0.06, 0.07], [0.11, 0.06, 0.053, 0.062], [0.2, 0.1, 0.048, 0.058], [0.3, 0.06, 0.045, 0.05], [0.385, 0.02, 0.047, 0.052], [0.425, -0.01, 0.06, 0.08], [0.46, -0.02, 0.02, 0.035]], () => new THREE.Color(DARK), 24, 12)),
     tail: loft([[-0.14, 0, 0.03, 0.03], [0, 0, 0.085, 0.085], [0.35, 0, 0.13, 0.14], [0.8, 0, 0.23, 0.26], [1.35, 0, 0.29, 0.34], [1.9, 0, 0.25, 0.3], [2.4, 0, 0.14, 0.18], [2.8, 0, 0.05, 0.07], [3, 0, 0.003, 0.003]],
       z => z < 0.55 ? lerp(RED, '#ff8a3a', z / 0.55) : z < 1.3 ? lerp('#ff8a3a', '#28d8a0', ramp(0.55, 1.3, z)) : z < 2.1 ? lerp('#28d8a0', '#8a5cf0', ramp(1.3, 2.1, z)) : lerp('#8a5cf0', '#c8a8ff', ramp(2.1, 2.8, z)), 72, 28),
   };
@@ -114,46 +116,48 @@ export function makeFox() {
         gl_FragColor = vec4(c / (1.0 + 0.16 * max(c.r, max(c.g, c.b))), uKind == 2.0 ? 1.0 - smoothstep(1.5, 2.95, vAlong + (hair - 0.5) * 0.9 + (flow - 0.5) * 0.6) : 1.0);
       }`,
   });
-  const stiff = skin(0), joint = [skin(3, -0.42, 0.86), skin(3, 0.52, 0.9)], low = [skin(0, -0.42, 0.44), skin(0, 0.52, 0.5)], group = new THREE.Group(), frame = new THREE.Group(), front = new THREE.Group(), tail = new THREE.Group(), plumes = [0, 1, 2].map(() => new THREE.Mesh(s.tail, skin(2, 0.72, 1)));
+  const stiff = skin(0), joint = [skin(3, -0.42, 0.68), skin(3, 0.52, 0.72)], low = [skin(0, -0.42, 0.37), skin(0, 0.52, 0.41)], group = new THREE.Group(), frame = new THREE.Group(), front = new THREE.Group(), tail = new THREE.Group(), plumes = [0, 1, 2].map(() => new THREE.Mesh(s.tail, skin(2, 0.74, 0.8)));
   const put = (to: THREE.Object3D, g: THREE.BufferGeometry, x = 0, y = 0, z = 0, m: THREE.Material = stiff) => { const p = new THREE.Mesh(g, m); p.position.set(x, y, z); to.add(p); return p; };
   group.add(frame);
   put(frame, s.body, 0, 0, 0, skin(1));
   frame.add(front, tail);
   tail.add(...plumes);
   plumes.forEach((p, k) => { p.scale.set([0.82, 0.55, 0.5][k], [0.82, 0.55, 0.5][k], [1, 0.86, 0.74][k]); (p.material as THREE.ShaderMaterial).uniforms.uLag = { value: k * 1.3 }; p.renderOrder = 4; });
-  put(front, s.neck, 0, 0, 0, skin(4, -0.5, 1.03)); put(front, s.ruff, 0, 0, 0, skin(4, -0.5, 1.03));
+  put(front, s.neck, 0, 0, 0, skin(4, -0.5, 0.84)); put(front, s.ruff, 0, 0, 0, skin(4, -0.5, 0.84));
   const head = new THREE.Group();
   front.add(head);
+  head.position.set(0, -0.12, -0.08); // low and forward, on a short thick neck
   put(head, s.head);
   const ears = [-1, 1].map(k => { const e = put(head, s.ear, k * 0.092, 0.375, -0.225); e.rotation.z = -k * 0.34; return e; });
-  for (const k of [-1, 1]) put(head, s.eye, k * 0.105, 0.325, -0.42);
+  for (const k of [-1, 1]) { put(head, s.eye, k * 0.107, 0.325, -0.425); put(head, s.cheek, k * 0.125, 0.25, -0.27).quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(k * 0.6, -0.42, 0.68).normalize()); }
   const legs = [[-1, 0], [1, 0], [-1, 1], [1, 1]].map(([side, hind]) => {
-    const hip = put(frame, hind ? s.thigh : s.armUp, 0, 0, 0, joint[hind]), knee = put(hip, hind ? s.shank : s.armLow, 0, hind ? -0.4 : -0.42, 0, low[hind]);
+    const hip = put(frame, hind ? s.thigh : s.armUp, 0, 0, 0, joint[hind]), knee = put(hip, hind ? s.shank : s.armLow, 0, -0.31, 0, low[hind]);
     return { hip, knee, side, hind };
   });
   group.traverse(o => { o.frustumCulled = false; });
   return {
     group,
-    /** leap: one gallop is a full turn, longest at a quarter of it. wild: 0 the forest fox, 1 the fox of light. glow: how bright. */
+    /** leap: one gallop is a full turn, gathered at its start, longest at half of it. wild: 0 the forest fox, 1 the fox of light. glow: how bright. */
     pose(leap: number, seconds: number, wild: number, glow: number) {
-      const long = Math.sin(leap), bend = -long * 0.75 + 0.1, lift = (z: number) => bend * (0.1 - z * z * 0.42);
+      leap -= Math.PI / 2;
+      const long = Math.sin(leap), bend = -long * 0.85 + 0.15, lift = (z: number) => bend * (0.1 - z * z * 0.42);
       shared.uTime.value = seconds; shared.uWild.value = wild; shared.uGlow.value = glow; shared.uBend.value = bend; shared.uWag.value = leap;
       frame.position.y = 0.05 * Math.cos(leap - 0.4);
       frame.rotation.x = 0.1 * Math.cos(leap);
-      front.position.set(0, 1.03 + lift(-0.5), -0.5);
+      front.position.set(0, 0.84 + lift(-0.5), -0.5 - long * 0.05);
       front.rotation.x = -0.05 - 0.1 * Math.cos(leap) - long * 0.12;
       head.rotation.x = 0.06 + long * 0.08;
       ears.forEach((e, k) => { e.rotation.x = 0.16 + long * 0.1 + Math.sin(seconds * 1.7 + k) * 0.03; });
-      tail.position.set(0, 1.0 + lift(0.72), 0.72);
+      tail.position.set(0, 0.8 + lift(0.74), 0.74);
       tail.rotation.x = 0.02 - 0.12 * Math.cos(leap - 0.9);
       for (const { hip, knee, side, hind } of legs) {
         const phase = leap + side * 0.22, swing = Math.sin(phase), back = Math.cos(phase);
         if (hind) {
-          hip.position.set(side * 0.1, 0.9 + lift(0.52), 0.52);
+          hip.position.set(side * 0.115, 0.72 + lift(0.52), 0.52);
           hip.rotation.x = 0.12 - swing * 0.92;
           knee.rotation.x = -0.32 + swing * 0.2 - Math.max(0, -back) * 0.85;
         } else {
-          hip.position.set(side * 0.105, 0.86 + lift(-0.42), -0.42);
+          hip.position.set(side * 0.125, 0.68 + lift(-0.42), -0.42);
           hip.rotation.x = 0.1 + swing * 1.0;
           knee.rotation.x = -0.08 - Math.max(0, back) * 1.25 - Math.max(0, -swing) * 0.35;
         }
@@ -307,7 +311,7 @@ export function makeSkyFoxes() {
         a.fox.group.quaternion.setFromRotationMatrix(m.makeBasis(side, up, f));
         a.fox.group.position.set(p.x + up.x * hop, p.y + up.y * hop, p.z);
         a.fox.group.scale.setScalar(p.size * (row >= LIFTS ? 1.6 : 1.45));
-        a.fox.pose(leap, seconds + a.k * 5, 0.22, soft ? 0.8 : 1.15); // gold and white enough to stand out from the sky it paints
+        a.fox.pose(leap + Math.PI / 2, seconds + a.k * 5, 0.22, soft ? 0.8 : 1.15); // gold and white enough to stand out from the sky it paints
       }
     },
   };

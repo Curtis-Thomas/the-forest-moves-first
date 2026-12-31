@@ -336,13 +336,22 @@ function makePeople(waves: THREE.Texture) {
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const petals = (x: number, y: number, z: number, s: number) => [0, 1].flatMap(ring => Array.from({ length: 7 - ring * 2 }, (_, k) => new THREE.SphereGeometry(1, 6, 4).scale(s * 0.2, s * 0.09, s * 0.5).translate(0, 0, s * 0.42).rotateX(-0.35 - ring * 0.55).rotateY(k / (7 - ring * 2) * 6.283 + ring).translate(x, y, z)));
 const together = (all: THREE.BufferGeometry[]) => mergeGeometries(all.map(g => { const s = g.index ? g.toNonIndexed() : g; s.deleteAttribute('uv'); return s; }))!;
-/** A salmon that leaps. It bends along its way. */
+/** A perch that leaps, the fish of every Finnish lake: a high back with dark bars, a spiny fin on it, and red fins below. The head looks to -z. */
 function makeLeaper() {
-  const body = new THREE.SphereGeometry(1, 16, 14).scale(0.17, 0.27, 1), fin = (pts: number[][]) => { const s = new THREE.BufferGeometry().setFromPoints(pts.map(p => v(p[0], p[1], p[2]))); s.computeVertexNormals(); return s; };
-  const p = body.attributes.position;
-  for (let i = 0; i < p.count; i++) { const z = p.getZ(i), slim = z > 0 ? 1 - z * z * 0.55 : 1; p.setXYZ(i, p.getX(i) * slim, p.getY(i) * slim, z); }
+  const c = (x: string) => new THREE.Color(x), back = c('#4f6a3c'), side = c('#c9b45a'), belly = c('#fbeed2'), bar = c('#26382c'), red = c('#f0602c'), spine = c('#7d8a5c'), col = c('#000000');
+  const body = new THREE.SphereGeometry(1, 12, 24).rotateX(Math.PI / 2), p = body.attributes.position, tint = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), slim = z > 0 ? 1 - 0.3 * z : 1 - 0.3 * z * z, up = y > 0 ? 0.37 - 0.05 * z : 0.27; // highest just behind the head
+    p.setXYZ(i, x * 0.17 * slim, y * up * slim, z);
+    col.copy(side).lerp(y > 0 ? back : belly, Math.min(1, Math.abs(y) / Math.max(0.05, Math.hypot(x, y)) * 1.15)).lerp(bar, z > -0.5 && z < 0.85 && y > -0.25 ? Math.max(0, Math.sin(z * 15 + 1)) * 0.7 : 0).toArray(tint, i * 3);
+  }
+  body.setAttribute('color', new THREE.BufferAttribute(tint, 3));
   body.computeVertexNormals();
-  return together([body, fin([[0, 0.02, 0.86], [0.02, 0.42, 1.4], [0, 0.02, 1.18], [0, -0.02, 0.86], [0, -0.02, 1.18], [0.02, -0.4, 1.38]]), fin([[0, 0.24, -0.15], [0.01, 0.46, 0.22], [0, 0.2, 0.36]]), fin([[0.1, -0.12, -0.4], [0.36, -0.3, -0.08], [0.1, -0.14, -0.14]]), fin([[-0.1, -0.12, -0.4], [-0.36, -0.3, -0.08], [-0.1, -0.14, -0.14]])]);
+  const fin = (tone: THREE.Color, pts: number[][]) => { const g = new THREE.BufferGeometry().setFromPoints(pts.map(q => v(q[0], q[1], q[2]))); g.computeVertexNormals(); return g.setAttribute('color', new THREE.Float32BufferAttribute(pts.flatMap(() => tone.toArray()), 3)); };
+  const crest = [0.3, 0.36, 0.35, 0.29, 0.2].flatMap((h, k) => [[0, 0.2, -0.46 + k * 0.13], [0, 0.3 + h, -0.36 + k * 0.14], [0, 0.2, -0.24 + k * 0.13]]); // spine by spine
+  const pair = (s: number) => [fin(red, [[s * 0.06, -0.2, -0.3], [s * 0.2, -0.48, -0.02], [s * 0.05, -0.22, -0.08]]), fin(c('#e0a050'), [[s * 0.15, -0.04, -0.44], [s * 0.34, -0.14, -0.12], [s * 0.15, -0.14, -0.36]]), new THREE.OctahedronGeometry(0.045).translate(s * 0.105, 0.07, -0.76)];
+  return together([body, fin(spine, crest), fin(spine, [[0, 0.17, 0.3], [0, 0.42, 0.44], [0, 0.1, 0.68]]), fin(red, [[0, -0.14, 0.32], [0, -0.42, 0.56], [0, -0.08, 0.66]]),
+    fin(red, [[0, 0.05, 0.86], [0, 0.31, 1.32], [0, 0, 1.16], [0, -0.05, 0.86], [0, 0.05, 0.86], [0, 0, 1.16], [0, -0.05, 0.86], [0, 0, 1.16], [0, -0.31, 1.3]]), ...[-1, 1].flatMap(pair).map(g => g.attributes.color ? g : g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(0.012), 3)))]);
 }
 
 const LILY_PAD = (() => { const s = new THREE.Shape(); s.moveTo(0, 0); s.absarc(0, 0, 1, 0.22, 6.06, false); s.lineTo(0, 0); return new THREE.ShapeGeometry(s, 20).rotateX(-Math.PI / 2); })();
@@ -353,18 +362,19 @@ export function makeLake(): Scene {
   group.add(behind.mesh, front.mesh, water.mesh, traces.mesh, ...people.near.map(p => p.m));
   behind.mesh.onBeforeRender = r => { if (painting.left()) painting.work(r as THREE.WebGLRenderer, 1); };
   const dummy = new THREE.Object3D(), tone = new THREE.Color();
+  dummy.rotation.order = 'YXZ';
   const many = (g: THREE.BufferGeometry, m: THREE.Material, n: number, order: number) => { const p = new THREE.InstancedMesh(g, m, n); p.frustumCulled = false; p.renderOrder = order; group.add(p); return p; };
-  const PADS = 110, BLOOMS = 28, SALMON = 8;
+  const PADS = 110, BLOOMS = 28, PERCH = 8;
   const pads = many(LILY_PAD, new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#0c1f22', transparent: true, depthWrite: false }), PADS, 0.8);
   const blooms = many(together(petals(0, 0.06, 0, 1)), new THREE.MeshLambertMaterial({ color: '#f3b6c6', emissive: '#6a2f48' }), BLOOMS, 1);
-  const salmon = many(makeLeaper(), new THREE.MeshLambertMaterial({ color: '#ffd8c8', emissive: '#6a5a86', side: THREE.DoubleSide }), SALMON, 1);
+  const perch = many(makeLeaper(), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#2c2436', side: THREE.DoubleSide }), PERCH, 1);
   for (let k = 0; k < PADS; k++) pads.setColorAt(k, tone.set('#2f6a58').lerp(new THREE.Color(k % 5 ? '#4d8f62' : '#a86a58'), rnd(k + 3) * 0.8));
-  for (let k = 0; k < SALMON; k++) salmon.setColorAt(k, tone.set('#ffffff').lerp(FISH[k % FISH.length], 0.3));
+  for (let k = 0; k < PERCH; k++) perch.setColorAt(k, tone.set('#ffffff').lerp(FISH[k % FISH.length], 0.12));
 
   type Ring = { x: number; far: number; age: number; size: number; light: number; c: THREE.Color };
   let rings: Ring[] = [], drift = 0, before = 0, near = 0, first = true; // near: how much of the lake is under her feet
   const ring = (x: number, z: number, size: number, light: number, c: THREE.Color) => { if (rings.length < 24) rings.push({ x, far: z - drift, age: 0, size, light, c }); };
-  const wasUp = Array<number>(SALMON).fill(0);
+  const wasUp = Array<number>(PERCH).fill(0);
   return {
     group,
     // The answer to a string opens outside the way, so nothing lies between her and the next notes
@@ -375,7 +385,7 @@ export function makeLake(): Scene {
       if (!group.visible) return;
       const show = seen ? smooth(-7, 1, bar) * (1 - smooth(BARS - 3, BARS + 2.5, bar)) : 0;
       behind.mesh.visible = true;
-      for (const m of [front.mesh, water.mesh, traces.mesh, pads, blooms, salmon, ...people.near.map(p => p.m)]) m.visible = seen || first; // in the very first picture everything is there once, so nothing has to be prepared later
+      for (const m of [front.mesh, water.mesh, traces.mesh, pads, blooms, perch, ...people.near.map(p => p.m)]) m.visible = seen || first; // in the very first picture everything is there once, so nothing has to be prepared later
       first = false;
       behind.u.uShow.value = front.u.uShow.value = show; behind.u.uTime.value = seconds;
       behind.u.uGrow.value = 1; front.u.uGrow.value = 0.94 + 0.30 * smooth(-8, BARS + 4, bar);
@@ -411,17 +421,17 @@ export function makeLake(): Scene {
         return r.age < 1 && z < 9;
       });
 
-      // Salmon leap in long arcs beside the path: first one by one, at the height of it all of them, on the beat
+      // Perch leap in short arcs beside the path: first one by one, at the height of it all of them, on the beat
       used = 0;
-      for (let k = 0; k < SALMON; k++) {
-        const every = high > 0.5 ? 2 : 4, begin = k / SALMON * every, turn = bar - begin, t = (((turn % every) + every) % every) / 1.15, s = k % 2 ? 1 : -1, on = bar > 9 && bar < BARS - 1 && (high > 0.5 || (k < 4 && bar > 9 + k * 2)), n = Math.floor(turn / every);
+      for (let k = 0; k < PERCH; k++) {
+        const every = high > 0.5 ? 2 : 4, begin = k / PERCH * every, turn = bar - begin, t = (((turn % every) + every) % every) / 1.15, s = k % 2 ? 1 : -1, on = bar > 9 && bar < BARS - 1 && (high > 0.5 || (k < 4 && bar > 9 + k * 2)), n = Math.floor(turn / every);
         if (!on || t >= 1) { wasUp[k] = 0; continue; }
-        const x = s * (9 + rnd(k + n * 3) * 8), z0 = -9 - rnd(k + n * 5) * 17, tall = 2.6 + rnd(k + n) * 1.7 + high * 1.1, z = z0 - (t - 0.5) * 8, y = Math.sin(t * Math.PI) * tall - 0.25;
-        if (!wasUp[k]) { wasUp[k] = 1; ring(x, z0 + 4, 5, 0.42, ROSE); }
-        if (t > 0.9 && wasUp[k] === 1) { wasUp[k] = 2; ring(x, z0 - 4, 7, 0.5, ROSE); }
-        dummy.position.set(x, y, z); dummy.rotation.set(Math.atan2(Math.cos(t * Math.PI) * Math.PI * tall, 8), s * 0.12, Math.sin(t * 6 + k) * 0.25); dummy.scale.setScalar(1.15 + rnd(k) * 0.5); dummy.updateMatrix(); salmon.setMatrixAt(used, dummy.matrix); salmon.setColorAt(used++, tone.set('#ffffff').lerp(FISH[k % FISH.length], 0.45));
+        const x0 = s * (9.5 + rnd(k + n * 3) * 7), z0 = -9 - rnd(k + n * 5) * 17, tall = 2 + rnd(k + n) * 1.3 + high * 0.9, far = t - 0.5, x = x0 + s * far * 4.4, z = z0 - far * 5, y = Math.sin(t * Math.PI) * tall - 0.25; // outward and away, so one sees its side
+        if (!wasUp[k]) { wasUp[k] = 1; ring(x0 - s * 2.2, z0 + 2.5, 5, 0.42, ROSE); }
+        if (t > 0.9 && wasUp[k] === 1) { wasUp[k] = 2; ring(x0 + s * 2.2, z0 - 2.5, 7, 0.5, ROSE); }
+        dummy.position.set(x, y, z); dummy.rotation.set(Math.atan2(Math.cos(t * Math.PI) * Math.PI * tall, 6.7), s * -0.72, Math.sin(t * 6 + k) * 0.2); dummy.scale.setScalar(0.85 + rnd(k) * 0.35); dummy.updateMatrix(); perch.setMatrixAt(used, dummy.matrix); perch.setColorAt(used++, tone.set('#ffffff').lerp(FISH[k % FISH.length], 0.12));
       }
-      salmon.count = used; salmon.visible = used > 0; salmon.instanceMatrix.needsUpdate = true;
+      perch.count = used; perch.visible = used > 0; perch.instanceMatrix.needsUpdate = true;
 
       // The water people: they grow out of the lake as mist does, and sink back into it
       people.u.uTime.value = seconds; people.u.uLight.value = (0.4 + 0.6 * high) * calm;
