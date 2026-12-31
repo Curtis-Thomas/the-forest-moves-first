@@ -22,6 +22,21 @@ export function softSkin(self: number, rim: string, much: number) {
   };
   return Object.assign(m, { u });
 }
+/** The girl's own skin. Every scene lights her anew: a tint for all of her, a rim from the light ahead of her, one from the other side, and light from below. */
+function livingSkin() {
+  const u = { uSelf: { value: 0.06 }, uAll: { value: new THREE.Color(1, 1, 1) }, uRim: { value: new THREE.Color('#ffd08a') }, uOther: { value: new THREE.Color(0, 0, 0) }, uUnder: { value: new THREE.Color(0, 0, 0) }, uSide: { value: -0.6 } }, m = new THREE.MeshLambertMaterial({ vertexColors: true });
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, u);
+    s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uSelf, uSide; uniform vec3 uAll, uRim, uOther, uUnder;\nvoid main() {')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vColor.rgb * uSelf;')
+      .replace('#include <opaque_fragment>', `
+        vec3 sideN = normalize(vNormal); float turn = 1.0 - abs(dot(sideN, normalize(vViewPosition)));
+        float edge = 0.16 + 1.25 * pow(turn, 1.25), left = smoothstep(-0.35, 0.75, dot(sideN.xy, normalize(vec2(uSide, 0.75)))), right = smoothstep(-0.2, 0.8, dot(sideN.xy, normalize(vec2(-uSide, 0.25))));
+        outgoingLight = outgoingLight * uAll + (vColor.rgb * 0.75 + 0.25) * (uRim * edge * left + uOther * edge * right + uUnder * max(0.0, 0.25 - sideN.y) * (0.35 + 0.65 * turn));
+        #include <opaque_fragment>`);
+  };
+  return Object.assign(m, { u });
+}
 /** A round body from a soft line: [radius, height] from bottom to top. */
 export function turned(line: [number, number][], around = 40, steps = 36) {
   const curve = new THREE.SplineCurve(line.map(([r, y]) => new THREE.Vector2(r, y)));
@@ -32,7 +47,7 @@ export const egg = (rx: number, ry: number, rz: number, x = 0, y = 0, z = 0, n =
 const RED = '#c8402f', DEEP = '#98281f', CREAM = '#f3e6cb', BLUE = '#2f5486', NAVY = '#223d66', HAIR = '#7a4a28', SKIN = '#efc09a', TROUSERS = '#39415f', BOOT = '#3d5a45';
 
 export function makeGirl() {
-  const skin = softSkin(0.06, '#ffd9a0', 0.28), group = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group();
+  const skin = livingSkin(), group = new THREE.Group(), body = new THREE.Group(), head = new THREE.Group();
   const part = (to: THREE.Object3D, g: THREE.BufferGeometry, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(g, skin); m.position.set(x, y, z); to.add(m); return m; };
   const joint = (to: THREE.Object3D, x: number, y: number, z: number) => { const j = new THREE.Group(); j.position.set(x, y, z); to.add(j); return j; };
   // The anorak exists twice: red side out, and lining out.
@@ -133,6 +148,9 @@ export function makeGirl() {
   linings.forEach(m => { m.visible = false; });
 
   let last = -1, run = 0, hop = 0;
+  const goal = new THREE.Color(), shade = new THREE.Color(), one = { h: 0, s: 0, l: 0 };
+  /** The same colour, as bright as asked, and as rich as asked. */
+  const rich = (c: THREE.Color, much: number, bright: number) => { c.getHSL(one); return goal.setHSL(one.h, Math.min(1, one.s * much), 0.5).multiplyScalar(bright); };
   return {
     group, basket,
     /** step: where in the run she is, one full round for two steps. lift: 0 on the ground, 1 floating. */
@@ -169,7 +187,26 @@ export function makeGirl() {
       tail.rotation.set(-(0.05 + go * (0.35 + late * 0.22) + air * 0.5), 0, sin * 0.12 * go);
       pom.rotation.set(-go * (0.1 + late * 0.22), 0, -sin * 0.16 * go - lean * 0.6);
     },
-    night(v: number) { skin.u.uSelf.value = 0.06 + v * 0.42; },
+    night(v: number) { skin.u.uSelf.value = 0.06 + v * 0.2; },
+    /** The light of the scene. low sun: warm from ahead on the left. night: dim and blue green, with the northern lights on her edges. power: the climax. */
+    light(l: { sky: THREE.Color; low: THREE.Color; lamp: THREE.Color; sun: number; night: number; power: number; hue: THREE.Color }, dt: number) {
+      const t = Math.min(1, dt * 2.5), day = Math.max(0, Math.min(1, (l.sun - 0.8) / 2.1)), wild = Math.min(1, l.power), u = skin.u, dusk = day * (1 - day) * 4 * (1 - l.night), cloud = Math.max(0, 1 - Math.abs(l.night - 0.35) / 0.2) * (1 - wild);
+      // All of her takes on the colour of the air
+      shade.copy(l.sky).lerp(l.low, 0.25); shade.multiplyScalar(1 / Math.max(0.02, shade.r * 0.3 + shade.g * 0.5 + shade.b * 0.2));
+      goal.setRGB(1, 1, 1).lerp(shade, 0.1 + 0.55 * dusk + 0.62 * l.night * (1 - 0.5 * wild)).multiplyScalar(0.74 + 0.3 * day - 0.12 * dusk - 0.3 * l.night + 0.34 * wild);
+      goal.r = Math.min(1.25, goal.r); goal.g = Math.min(1.25, goal.g); goal.b = Math.min(1.35, goal.b);
+      u.uAll.value.lerp(goal, t);
+      shade.copy(l.lamp).lerp(l.low, 0.35 * dusk);
+      rich(shade, 1.3, 1.6 + 0.5 * dusk + 0.9 * l.night);
+      if (wild > 0) goal.lerp(shade.copy(l.hue).multiplyScalar(2.4), wild);
+      u.uRim.value.lerp(goal, t);
+      // The far side: violet at dusk, faint blue by night, and in the climax the next colour of the sky
+      goal.copy(l.sky).multiplyScalar(0.2 + 2.6 * dusk + 3 * l.night);
+      if (wild > 0) goal.lerp(shade.setRGB(l.hue.b, l.hue.r, l.hue.g).multiplyScalar(2), wild);
+      u.uOther.value.lerp(goal, t);
+      u.uUnder.value.lerp(goal.set('#ff9ec4').multiplyScalar(1.3 * cloud), t);
+      if (wild > 0.05) u.uUnder.value.lerp(goal.copy(l.hue).multiplyScalar(0.35), t * wild);
+    },
     lining(on: boolean) { reds.forEach(m => { m.visible = !on; }); linings.forEach(m => { m.visible = on; }); },
     /** How full the basket is, 0 to 1. */
     fill(part: number) { const n = Math.round(Math.max(0, Math.min(1, part)) * ends.length); found.geometry.setDrawRange(0, n ? ends[n - 1] : 0); },

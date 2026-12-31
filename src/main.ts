@@ -1,22 +1,25 @@
 import { CLOUD, HIMMELI, PLACES, STARS, STARTS, STREAKS, placeAt } from '../core/balance.ts';
 import { add, readSave } from '../core/save.ts';
-import { advance, newRun, share, side, stars, times, whole, type Run } from '../core/run.ts';
+import { advance, newRun, pluck, share, stars, times, whole, type Run } from '../core/run.ts';
 import { bake, makeSound, record } from './sound.ts';
 import { makeView } from './view.ts';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const query = new URLSearchParams(location.search), asked = Number(query.get('seed')), from = import.meta.env.DEV ? Number(query.get('place') ?? 0) : 0;
-const KEEP = 'the-forest-moves-first';
+const query = new URLSearchParams(location.search), from = import.meta.env.DEV ? Number(query.get('place') ?? 0) : 0;
+const KEEP = 'the-forest-moves-first-strings';
 const stored = () => { try { return localStorage.getItem(KEEP); } catch { return null; } };
 const save = readSave(stored());
 const keep = () => { try { localStorage.setItem(KEEP, JSON.stringify(save)); } catch { /* a private window: it lasts until the page is closed */ } };
 if (matchMedia('(prefers-reduced-motion: reduce)').matches && !stored()) save.soft = true;
 
+const touchy = matchMedia('(pointer: coarse)').matches, NAMES = ['D', 'F', 'Space', 'J', 'K'];
+const KEYS_SHOWN = touchy ? '<p class="keys">Five strings from left to right: tap them with both thumbs.</p>' : `<p class="keys">${NAMES.map((n, k) => `<kbd class="k${k}">${n}</kbd>`).join('')}</p>`;
 const view = makeView($<HTMLCanvasElement>('view'));
+view.label(touchy ? ['', '', '', '', ''] : NAMES);
 type State = 'kitchen' | 'story' | 'ready' | 'running' | 'paused' | 'arriving';
 let state: State = 'kitchen', run: Run = fresh(), sound: Awaited<ReturnType<typeof makeSound>> | null = null, since = 0;
 
-function fresh() { return newRun(asked > 0 ? asked : 1 + Math.floor(Math.random() * 999999), from); }
+function fresh() { return newRun(from, save.gentle); }
 function to(next: State) { state = next; since = performance.now(); $('hud').hidden = next === 'kitchen' || next === 'story'; }
 
 function say(big: string, small = '', ms = 1200) {
@@ -46,17 +49,19 @@ function page(html: string) { $('page').innerHTML = html; $('card').hidden = fal
 
 function settings() {
   for (const k of ['music', 'sounds'] as const) $<HTMLInputElement>(k).oninput = e => { save[k] = Number((e.target as HTMLInputElement).value); sound?.mix.volume(save.music, save.sounds); keep(); };
+  $<HTMLInputElement>('gentle').onchange = e => { save.gentle = (e.target as HTMLInputElement).checked; keep(); };
   $<HTMLInputElement>('soft').onchange = e => { save.soft = (e.target as HTMLInputElement).checked; keep(); };
   $('go').onclick = () => void out();
 }
 const SETTINGS = () => `<label>Music <input type="range" id="music" min="0" max="1" step="0.05" value="${save.music}"></label>
   <label>Sounds <input type="range" id="sounds" min="0" max="1" step="0.05" value="${save.sounds}"></label>
+  <label><input type="checkbox" id="gentle" ${save.gentle ? 'checked' : ''}> Fewer notes</label>
   <label><input type="checkbox" id="soft" ${save.soft ? 'checked' : ''}> Softer light</label>`;
-const list = (now = -1) => save.best.length ? `<h2>Best baskets</h2><ol class="best">${save.best.map((b, i) => `<li ${i === now ? 'class="now"' : ''}><b>${b.mushrooms}</b><span class="stars">${shown(b.share)}</span><span>${percent(b.share)} found</span><span>streak ${b.streak}</span></li>`).join('')}</ol>` : '';
+const list = (now = -1) => save.best.length ? `<h2>Best baskets</h2><ol class="best">${save.best.map((b, i) => `<li ${i === now ? 'class="now"' : ''}><b>${b.mushrooms}</b><span class="stars">${shown(b.share)}</span><span>${percent(b.share)} played</span><span>streak ${b.streak}</span></li>`).join('')}</ol>` : '';
 function kitchen() {
   to('kitchen');
   quiet();
-  page(`<h1>The Forest Moves First</h1><p>Supper needs mushrooms. The wood is just behind the house.</p>${list()}
+  page(`<h1>The Forest Moves First</h1><p>Supper needs mushrooms. The wood is just behind the house. But the forest moves first, and closes the way. Play your kantele, and it opens.</p>${KEYS_SHOWN}${list()}
     <div class="row"><button id="go" data-first>Go out</button>${SETTINGS()}</div>
     <p class="small">About four minutes, best with headphones. Later there are glowing lights, moving patterns, and one moment of darkness that ends in a burst of light. "Softer light" turns them down.</p>`);
   settings();
@@ -86,7 +91,7 @@ function ready() {
   run = fresh();
   to('ready');
   hud();
-  hold('Press any key to run', save.runs ? '' : 'Left and right change your lane. Move on the clap.');
+  hold('Press any key to run', touchy ? 'Tap a string when its light reaches the ring' : 'D  F  Space  J  K: play a string when its light reaches the ring');
 }
 async function set() {
   if (performance.now() - since < 250) return; // the key that closed the page is not the one that starts the run
@@ -112,7 +117,7 @@ function end() {
   to('arriving');
   $('hud').hidden = true;
   arrived = 0;
-  run.from = run.lane = 2;
+  run.lane = 2;
   sound!.mix.end();
   sound!.mix.quiet();
 }
@@ -129,7 +134,7 @@ function result() {
   save.runs++;
   keep();
   page(`<h1>${now === 0 ? 'Your best basket' : 'A full basket'}</h1><p class="big"><b>${run.basket}</b> mushrooms <span class="stars">${shown(part)}</span></p>
-    <p>You found <b>${percent(part)}</b> of them. Longest streak: <b>${run.longest}</b>. Moves on the beat: <b>${percent(run.needed ? run.onClap / run.needed : 0)}</b>.</p>
+    <p>You played <b>${percent(part)}</b> of the music. Longest streak: <b>${run.longest}</b>. Perfectly in time: <b>${percent(run.played ? run.perfect / run.played : 0)}</b>.</p>
     <div class="result">${PLACES.map((p, i) => `<div>${p.name}<br><b>${percent(share(run, i))}</b></div>`).join('')}</div>${list(now)}
     <div class="row"><button id="go" data-first>Go out again</button>${SETTINGS()}</div>`);
   settings();
@@ -144,38 +149,45 @@ function hud() {
   $('fill').style.width = `${part * 100}%`;
   $('marks').querySelectorAll('i').forEach((s, k) => s.classList.toggle('lit', part >= STARS[k]));
 }
-const bump = (id: string) => $(id).animate([{ transform: 'scale(1.35)' }, { transform: 'none' }], { duration: 260 });
+const bump = (id: string) => $(id).animate([{ transform: 'scale(1.18)' }, { transform: 'none' }], { duration: 160 });
 
+function lost(n: number) { if (n >= STREAKS[0]) { sound!.mix.lost(); float('Streak over', true); } }
+function richer(was: number) { if (times(run) > was) { sound!.mix.rise(Math.floor(run.at)); if (placeAt(run.at) !== HIMMELI) float(`x${times(run)}`, true); bump('times'); } }
 function catchUp() {
   if (state !== 'running') return;
   const was = times(run);
   for (const e of advance(run, sound!.at())) {
-    const m = sound!.mix;
-    if (e.kind === 'mushroom') { m.pick(e.row, !!e.between, run.lane, times(run)); view.pick(run, e.row); if (placeAt(e.row) !== HIMMELI) float(`+${e.count}`); bump('basket'); } // nothing in front of the open sky
-    if ((e.kind === 'missed' || e.kind === 'stumble') && (e.count ?? 0) >= STREAKS[0]) { m.lost(); float('Streak over', true); }
-    if (e.kind === 'stumble') { m.stumble(); view.stumble(); }
-    if (e.kind === 'jacket') { m.jacket(); say('Jacket inside out!', 'The forest lets go of you', 2200); }
+    if (e.kind === 'missed') { lost(e.lost ?? 0); if (run.missed > 1) view.stumble(); }
+    if (e.kind === 'jacket') { sound!.mix.jacket(); say('Jacket inside out!', 'The forest lets go. Now every string is right', 3000); }
     if (e.kind === 'place') {
       const p = placeAt(e.row), here = run;
-      if (p !== HIMMELI) say(PLACES[p].name, PLACES[p].line, 3200);
-      if (PLACES[p].hint) setTimeout(() => { if (state === 'running' && run === here && placeAt(run.at) === p) say('', PLACES[p].hint, 3000); }, 3300);
+      if (p !== HIMMELI) say(PLACES[p].name, PLACES[p].line, 3000);
+      if (PLACES[p].hint) setTimeout(() => { if (state === 'running' && run === here && placeAt(run.at) === p) say('', PLACES[p].hint, 3400); }, 3100);
     }
     if (e.kind === 'home') { hud(); return end(); }
   }
-  if (times(run) > was) { sound!.mix.rise(run.crossed); if (placeAt(run.at) !== HIMMELI) float(`x${times(run)}`, true); bump('times'); }
+  richer(was);
 }
-function press(what: 'left' | 'right') {
+let forks = 0;
+function press(lane: number) {
   if (state === 'ready') return void set();
   catchUp();
   if (state !== 'running') return;
-  const timing = side(run, what === 'left' ? -1 : 1);
-  if (timing === 'perfect' || timing === 'good') { view.clap(); float(timing === 'perfect' ? 'Perfect!' : 'Good', true); }
+  const was = times(run), p = pluck(run, lane);
+  if (!p) return;
+  const sky = p.note?.place === HIMMELI;
+  sound!.mix.pluck(p.note?.bar ?? Math.max(0, Math.floor(run.at)), lane, sky && p.whole && p.note!.lanes.length > 2 ? 'sky' : p.timing, times(run));
+  view.pluck(run, p);
+  lost(p.lost);
+  if (p.note && !sky && p.whole) bump('caps');
+  if (p.chose && p.note) { if (forks++ < 4) say('', p.note.rich ? 'The rich way opens' : 'The easy way opens', 1300); }
+  richer(was);
 }
-const KEYS: Record<string, 'left' | 'right'> = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
+const KEYS: Record<string, number> = { KeyD: 0, KeyF: 1, Space: 2, KeyJ: 3, KeyK: 4, Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, Digit5: 4 };
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || ['Tab', 'Shift'].includes(e.key)) return;
   if (state === 'ready' || state === 'running') {
-    if (e.code in KEYS || e.code === 'Space') e.preventDefault();
+    if (e.code in KEYS) e.preventDefault();
     if (e.repeat) return;
     if (e.code === 'Escape') { if (state === 'ready') kitchen(); else pause(); }
     else if (state === 'ready') void set();
@@ -184,16 +196,8 @@ addEventListener('keydown', e => {
   }
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
-let touch: { x: number } | null = null;
-$('view').addEventListener('pointerdown', e => { if (state === 'ready') void set(); else touch = { x: e.clientX }; });
-$('view').addEventListener('pointermove', e => {
-  if (!touch) return;
-  const dx = e.clientX - touch.x;
-  if (Math.abs(dx) < 24) return;
-  touch = null;
-  press(dx > 0 ? 'right' : 'left');
-});
-addEventListener('pointerup', e => { if (touch) press(e.clientX < innerWidth / 2 ? 'left' : 'right'); touch = null; });
+// Every finger plays: the screen is five strings wide.
+$('view').addEventListener('pointerdown', e => { if (state === 'ready') void set(); else press(Math.max(0, Math.min(4, Math.floor(e.clientX / innerWidth * 5)))); });
 
 let last = performance.now();
 function frame(t: number) {
@@ -212,4 +216,4 @@ function frame(t: number) {
 }
 kitchen();
 requestAnimationFrame(frame);
-if (import.meta.env.DEV) Object.assign(window, { peek: () => ({ run, state, save, sound }), press, record, bake }); // for the test in a real browser
+if (import.meta.env.DEV) Object.assign(window, { peek: () => ({ run, state, save, sound }), press, bot(late = 0) { const t = setInterval(() => { if (state !== 'running') return; const at = sound!.at(); for (let i = run.first; i >= 0 && i < run.notes.length && run.notes[i].t <= at + 0.02; i++) { const n = run.notes[i]; if (!n.done && !n.closed && (n.fork < 0 || n.rich) && n.t + late <= at + 0.01) n.lanes.forEach((l, j) => { if (!n.hit[j]) press(l); }); } }, 6); return t; }, record, bake }); // for the test in a real browser

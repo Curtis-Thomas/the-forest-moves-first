@@ -1,111 +1,105 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BURST, CALM, CLOUD, HOME, HOME_ROW, LANES, LIFTS, PLACES, SKY, STARTS, TAPIO, HIMMELI, barSeconds, bpm, placeAt } from '../core/balance.ts';
+import { BURST, FADES, HIMMELI, HOME_ROW, LAKE, LIFTS, PLACES, SKY, STARTS, TAPIO, WINDOW, barSeconds, bpm, placeAt } from '../core/balance.ts';
 import { play } from '../core/bot.ts';
-import { advance, glide, isFree, newRun, share, side, stars, whole } from '../core/run.ts';
-const perfect = { late: 0, shaky: 0, misread: 0 };
+import { makeChart, wellFormed } from '../core/chart.ts';
+import { advance, isFree, newRun, openness, pluck, share, stars, times, whole } from '../core/run.ts';
+const sure = { late: 0, shaky: 0, overlook: 0 };
 
-test('both lines lead home without a stumble, in 300 forests', () => {
-  for (let seed = 1; seed <= 300; seed++) for (const line of ['safe', 'risky'] as const) {
-    const r = play(seed, { line, ...perfect });
-    assert.equal(r.stumbles, 0, `seed ${seed}, ${line}`);
+test('the chart: every bar is written, strings are real, and nobody needs more than three fingers', () => {
+  assert.ok(wellFormed());
+  for (const gentle of [false, true]) for (const n of makeChart(gentle)) {
+    assert.ok(n.lanes.length >= 1 && n.lanes.length <= 3 && n.lanes.every(l => l >= 0 && l < 5) && new Set(n.lanes).size === n.lanes.length, `bar ${n.bar}`);
+    if (gentle) assert.ok((n.t * 2) % 1 === 0 && (n.rich || n.lanes.length === 1));
+  }
+});
+test('it is learned step by step: one string, then small runs, then two at once in the lake, three with Tapio', () => {
+  const most = (p: number) => Math.max(...makeChart().filter(n => n.place === p && !n.rich).map(n => n.lanes.length));
+  assert.deepEqual([0, 1, LAKE, TAPIO].map(most), [1, 1, 2, 3]);
+  const first = makeChart()[0].t;
+  assert.ok(first >= 2 && first <= 4);
+});
+test('played well, both ways, everything opens and it is worth five stars', () => {
+  for (const rich of [false, true]) {
+    const r = play({ rich, ...sure });
     assert.equal(r.over, true);
-    if (line === 'risky') for (let p = 0; p < PLACES.length; p++) assert.equal(share(r, p), 1, `seed ${seed}: a mushroom out of reach`);
+    for (let p = 0; p < PLACES.length; p++) assert.ok(share(r, p) > 0.999, `place ${p}`);
+    assert.equal(stars(whole(r)), 5);
+    assert.equal(times(r), 4);
   }
+  assert.ok(play({ rich: true, ...sure }).basket > play({ rich: false, ...sure }).basket, 'the rich way is richer');
 });
-test('strips stand still between booms, and land on the boom for the last time before they are crossed', () => {
-  const run = newRun(3);
-  for (let i = PLACES[0].strips; i < HOME_ROW; i++) {
-    const row = run.rows(i);
-    for (const at of [i, i + 0.3, i + 0.75]) assert.equal(Math.abs(glide(row, at)), 0);
-    for (let b = 1; b < 5; b++) assert.equal(glide(row, i - b), glide(row, i - b + 0.8), 'moved between two booms');
-    if (row.motion !== 'still') for (let b = 1; b < 5; b++) assert.equal(Math.abs(glide(row, i - b) - glide(row, i - b + 1)), 1, 'a moving strip moves one lane on every boom');
+test('nobody ever loses: without one key she comes home too, with a star, and sees every place', () => {
+  const r = newRun(), seen = [];
+  for (let at = -1; !r.over; at += 0.05) seen.push(...advance(r, at));
+  assert.equal(seen.at(-1)!.kind, 'home');
+  assert.equal(stars(whole(r)), 1);
+  assert.deepEqual(seen.filter(e => e.kind === 'place').map(e => e.row), STARTS);
+  assert.equal(seen.filter(e => e.kind === 'jacket').length, 1);
+});
+test('a fork: the first string decides, the other way closes, and only one of them can be missed', () => {
+  for (const rich of [false, true]) {
+    const r = newRun(), way = r.notes.filter(n => n.fork >= 0), f = way[0].fork, mine = way.find(n => n.fork === f && n.rich === rich)!;
+    advance(r, mine.t);
+    assert.ok(pluck(r, mine.lanes[0])!.chose);
+    assert.ok(way.filter(n => n.fork === f && n.rich !== rich).every(n => n.closed) && way.filter(n => n.fork === f && n.rich === rich).every(n => !n.closed));
   }
+  const r = newRun(1), missed = [];
+  for (let at = r.at; at < STARTS[LAKE]; at += 0.05) missed.push(...advance(r, at).filter(e => e.kind === 'missed'));
+  assert.equal(missed.length, r.notes.filter(n => n.place === 1 && !n.rich).length);
 });
-test('nothing moves in the first place, on the cloud and near home, and every place starts open', () => {
-  for (let seed = 1; seed < 50; seed++) {
-    const run = newRun(seed);
-    for (let i = 0; i < HOME_ROW; i++) if ([0, CLOUD, HOME].includes(placeAt(i))) { assert.equal(run.rows(i).motion, 'still'); if (placeAt(i) === CLOUD) assert.ok(run.rows(i).open.every(Boolean)); }
-    for (let p = 0; p < PLACES.length; p++) for (let k = 0; k < CALM; k++) assert.ok(run.rows(STARTS[p] + k).open.every(Boolean));
+test('a gate opens by what was played on the way to it, whichever way was taken', () => {
+  for (const rich of [false, true]) { const r = play({ rich, ...sure }); for (let g = 3; g < SKY; g += 4) assert.equal(openness(r, g - 3, g), 1, `gate ${g}`); }
+  const r = newRun();
+  advance(r, 999);
+  assert.equal(openness(r, 4, 7), 0);
+});
+test('timing: on the note, near it, beside it, and never twice', () => {
+  for (const [late, said] of [[0, 'perfect'], [0.1, 'good'], [-0.1, 'good'], [WINDOW + 0.02, 'stray']] as const) {
+    const r = newRun(), n = r.notes[0];
+    advance(r, n.t + late);
+    assert.equal(pluck(r, n.lanes[0])!.timing, said);
+    assert.equal(pluck(r, n.lanes[0])!.timing, 'stray');
   }
+  const r = newRun();
+  advance(r, r.notes[0].t);
+  assert.equal(pluck(r, 0)!.timing, 'stray', 'the wrong string');
 });
-test('nobody leaves the field, and only a move on the beat counts', () => {
-  const run = newRun(1);
-  for (let i = 0; i < 9; i++) side(run, 1);
-  assert.equal(run.lane, LANES - 1);
-  assert.equal(side(run, 1), null);
-  for (const [late, said] of [[0, 'perfect'], [0.1, 'good'], [0.2, 'off']] as const) {
-    const r = newRun(1), i = Array.from({ length: PLACES[0].strips }, (_, k) => k).find(k => r.rows(k).mushroom.some((m, l) => m && l !== 2))!;
-    advance(r, i - 0.1);
-    r.lane = 2; r.from = 2;
-    advance(r, i + 0.5 + late);
-    assert.equal(side(r, r.rows(i).mushroom.indexOf(true) > 2 ? 1 : -1), said);
-    assert.equal(side(r, 1) === 'perfect', false, 'paid twice');
-  }
+test('one miss is forgiven, two in a row end the streak, and so does plucking about', () => {
+  const r = newRun(0);
+  r.streak = 20;
+  const lost: number[] = [];
+  for (let at = 0; lost.length < 2; at += 0.05) for (const e of advance(r, at)) if (e.kind === 'missed') lost.push(e.lost!);
+  assert.deepEqual(lost, [0, 20]);
+  const s = newRun();
+  s.streak = 20;
+  assert.deepEqual([1, 2, 3, 4, 5].map(() => pluck(s, 0)!.lost), [0, 0, 0, 0, 20]);
 });
-test('nobody ever loses: standing still comes home too, with a star, and the jacket works once', () => {
-  for (let seed = 1; seed <= 50; seed++) {
-    const a = newRun(seed), seen = advance(a, 999), jackets = seen.filter(e => e.kind === 'jacket');
-    assert.equal(seen.at(-1)!.kind, 'home');
-    assert.ok(a.stumbles > 5 && stars(whole(a)) >= 1);
-    assert.equal(jackets.length, 1);
-    assert.ok(placeAt(jackets[0].row) >= TAPIO && isFree(a, jackets[0].row));
-    assert.deepEqual(seen.filter(e => e.kind === 'place').map(e => e.row), STARTS);
-  }
+test('the jacket: when the forest has her, every string is right for a while', () => {
+  const r = newRun(TAPIO);
+  for (let at = r.at; !r.jacket; at += 0.05) advance(r, at);
+  const n = r.notes.find(n => !n.done && !n.closed && n.t > r.at)!;
+  advance(r, n.t);
+  assert.ok(isFree(r, r.at) && pluck(r, (n.lanes[0] + 1) % 5)!.timing !== 'stray');
 });
-test('one miss is forgiven, two in a row end the streak, and a mushroom in between makes it good again', () => {
-  for (let seed = 1; seed <= 100; seed++) {
-    const r = newRun(seed);
-    let misses = 0, broke = 0;
-    r.streak = 30;
-    while (!r.over) for (const e of advance(r, r.at + 0.25)) {
-      if (e.kind === 'mushroom') misses = 0;
-      if (e.kind !== 'missed' && e.kind !== 'stumble') continue;
-      misses++;
-      if (misses === 1) assert.equal(e.count, 0, 'a single miss cost the streak');
-      if (misses === 2) { broke++; assert.equal(r.streak, 0); }
-    }
-    assert.ok(broke > 0);
-  }
+test('the dark is one short bar, nothing rests before it, and the summit is the hardest of all', () => {
+  const c = makeChart();
+  assert.equal(BURST - SKY, 1);
+  assert.ok(barSeconds(SKY) < 1);
+  for (let i = SKY - 8; i < SKY; i++) assert.ok(c.filter(n => n.bar === i).length >= 2, `bar ${i}`);
+  const hard = (p: number) => Math.max(...Array.from({ length: PLACES[p].strips }, (_, k) => c.filter(n => n.bar === STARTS[p] + k && !n.rich).reduce((s, n) => s + n.lanes.length, 0)));
+  for (let p = 0; p < PLACES.length; p++) if (p !== HIMMELI) assert.ok(hard(p) < hard(HIMMELI));
+  assert.ok(c.filter(n => n.place === HIMMELI).every(n => n.bar >= BURST && n.bar <= FADES));
 });
-test('the climax: no trees, nothing moves, mushrooms only down the middle, and everybody gets them', () => {
-  for (let seed = 1; seed <= 50; seed++) {
-    const r = newRun(seed);
-    let many = 0;
-    for (let i = SKY - 3; i < STARTS[CLOUD]; i++) {
-      const row = r.rows(i);
-      assert.ok(row.open.every(Boolean) && row.motion === 'still');
-      assert.ok([-1, 2].includes(row.between) && [0, 1, 3, 4].every(l => !row.mushroom[l]));
-      if (i < BURST) assert.ok(row.between < 0 && !row.mushroom[2], 'nothing to pick in the dark');
-      many += Number(row.mushroom[2]) + Number(row.between >= 0);
-    }
-    assert.ok(many > 20 && many < 35, String(many));
-    advance(r, SKY - 1);
-    r.lane = r.from = seed % LANES; // wherever she comes from
-    advance(r, 999);
-    assert.equal(share(r, HIMMELI), 1);
-  }
+test('the tempo grows to the peak without a rest', () => {
+  for (let i = 1; i <= LIFTS; i++) assert.ok(bpm(i) >= bpm(i - 1) && bpm(i) - bpm(i - 1) < 1.1);
+  assert.ok(bpm(STARTS[6] + 5) < 75 && bpm(HOME_ROW) === 80 && bpm(-1) === 92);
 });
-test('the forest moves early: the first strip that moves is in sight within fifteen seconds', () => {
-  for (let seed = 1; seed <= 50; seed++) {
-    const r = newRun(seed), first = Array.from({ length: 40 }, (_, i) => i).find(i => r.rows(i).motion !== 'still')!;
-    let s = 0;
-    for (let i = 0; i < first - 6; i++) s += barSeconds(i);
-    assert.ok(s < 15, String(s));
-  }
-});
-test('the tempo grows to the dark, rests there, and is fastest at the peak', () => {
-  for (let i = 1; i < SKY - 3; i++) assert.ok(bpm(i) >= bpm(i - 1) && bpm(i) - bpm(i - 1) < 1.1);
-  for (let i = SKY; i < BURST; i++) assert.ok(bpm(i) < 85);
-  const all = Array.from({ length: HOME_ROW }, (_, i) => bpm(i));
-  assert.equal(Math.max(...all), bpm(LIFTS));
-  assert.ok(bpm(STARTS[CLOUD] + 5) < 75 && bpm(HOME_ROW) === 80 && bpm(-1) === 92);
-});
-test('one run takes a little under four minutes', () => {
+test('one run takes under four minutes', () => {
   let s = 0;
   for (let i = 0; i < HOME_ROW; i++) s += barSeconds(i);
-  assert.ok(s > 215 && s < 240, String(s));
+  assert.ok(s > 205 && s < 235, String(s));
 });
 test('a run can start at any place', () => {
-  for (let p = 0; p < PLACES.length; p++) assert.equal(advance(newRun(9, p), STARTS[p] + 0.8)[0].kind, 'place');
+  for (let p = 0; p < PLACES.length; p++) { const r = newRun(p); assert.equal(advance(r, STARTS[p] + 0.01)[0].kind, 'place'); assert.equal(placeAt(r.at), p); }
 });

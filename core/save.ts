@@ -1,7 +1,7 @@
 // What is remembered between runs: the best five, and the settings. Only on this device.
 export type Score = { mushrooms: number; share: number; streak: number };
-export type Save = { best: Score[]; runs: number; soft: boolean; music: number; sounds: number };
-export const newSave = (): Save => ({ best: [], runs: 0, soft: false, music: 0.7, sounds: 0.8 });
+export type Save = { best: Score[]; runs: number; soft: boolean; gentle: boolean; music: number; sounds: number };
+export const newSave = (): Save => ({ best: [], runs: 0, soft: false, gentle: false, music: 0.7, sounds: 0.8 });
 /** Reads what was stored. Anything broken or missing falls back to a fresh start for that part. */
 export function readSave(text: string | null): Save {
   const s = newSave(), number = (v: unknown, most = 1e9) => typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(most, v)) : null;
@@ -10,6 +10,7 @@ export function readSave(text: string | null): Save {
     s.runs = Math.floor(number(old.runs) ?? 0);
     for (const k of ['music', 'sounds'] as const) s[k] = number(old[k], 1) ?? s[k];
     s.soft = old.soft === true;
+    s.gentle = old.gentle === true;
     if (Array.isArray(old.best)) for (const b of old.best) {
       const mushrooms = number(b?.mushrooms), share = number(b?.share, 1), streak = number(b?.streak);
       if (mushrooms !== null && share !== null && streak !== null) add(s, { mushrooms, share, streak });

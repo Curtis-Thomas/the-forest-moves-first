@@ -51,30 +51,38 @@ export function makeSky() {
           veils *= uAurora * (1.0 + uBeat * 0.02);
           c += veils * 0.95 / (1.0 + 1.1 * max(veils.r, max(veils.g, veils.b)));
         }
-        // Fells: the round old hills of the north, in two layers of mist
-        float back = 0.052 + 0.03 * noise(vec2(side * 2.6 + 4.0, 1.0)) + 0.008 * noise(vec2(side * 9.0, 3.0));
-        float near = 0.022 + 0.03 * noise(vec2(side * 3.8 + 11.0, 6.0)) + 0.006 * noise(vec2(side * 40.0, 9.0));
-        c = mix(c, mix(uLow, uTop, 0.55) * 0.82, smoothstep(0.002, -0.002, high - back));
-        c = mix(c, mix(uLow, uTop, 0.6) * 0.62, smoothstep(0.002, -0.002, high - near));
-        c = mix(uLow * 0.92, c, smoothstep(-0.02, 0.03, high));
+        // Fells behind fells, the nearer ones with spruces on them, and mist between, down to where the ground is lost in the same mist
+        if (high < -0.052) c = uLow * 0.92; // hidden under the ground
+        else if (high < 0.12) {
+          vec3 mist = uLow * 0.92, dark = mix(uLow, uTop, 0.62);
+          for (int k = 0; k < 4; k++) {
+            float f = float(k), n = f / 3.0, ridge = mix(0.056, -0.022, n) + mix(0.040, 0.020, n) * (noise(vec2(side * (2.3 + f * 1.3) + f * 7.0 + 4.0, 1.0 + f)) - 0.3) + mix(0.012, 0.005, n) * noise(vec2(side * (9.0 + f * 5.0), 3.0 + f));
+            float sink = smoothstep(0.0, mix(0.060, 0.032, n), ridge - high);
+            // Two rows of spruces, tall and small, in groups with gaps between
+            if (k > 0) { float tall = (0.0016 + 0.0026 * f) * (0.35 + 0.9 * noise(vec2(side * 17.0, f + 5.0))), u = side * (210.0 - f * 32.0), w = u * 1.37 + 0.4, a = hash(vec2(floor(u), f)), b = hash(vec2(floor(w), f + 9.0));
+              ridge += tall * max((0.35 + a) * max(0.0, 1.0 - 2.2 * abs(fract(u) - 0.35 - 0.3 * b)), (0.3 + b) * max(0.0, 1.0 - 2.2 * abs(fract(w) - 0.35 - 0.3 * a))); }
+            float over = high - ridge;
+            c = mix(c, mix(mix(c, dark * mix(0.92, 0.55, n), mix(0.62, 0.80, n)), mist, sink * 0.92), smoothstep(0.0012, -0.0012, over));
+          }
+          c = mix(mist, c, smoothstep(-0.052, -0.020, high));
+        }
         // The climax: the northern lights bloom, fold upon fold, and stream out of one point towards her. Below the horizon it is still water.
         if (uOpen > 0.002) {
           float water = step(high, 0.0), h = abs(high), s = side + water * (sin(h * 95.0 - uTime * 1.1 + sin(side * 7.0) * 1.5) + 0.6 * sin(h * 210.0 + uTime * 1.7 + side * 12.0)) * 0.005;
           vec2 p = vec2(s * 0.95, h - 0.2);
           float r = length(p), l = log(r + 0.05) + r * 1.1, calm = smoothstep(0.75, 0.35, uPower), a = atan(p.y, p.x) + 0.22 * sin(l * 1.3 - uFlow * 0.12) + uFlow * 0.018;
-          float front = 0.02 + uBurst * (0.55 + uBurst * 0.75), seen = smoothstep(front, front - 0.22, r);
+          float front = 0.05 + uBurst * (1.05 + uBurst * 0.9), seen = smoothstep(front, front - 0.22, r);
           vec3 light = vec3(0.0);
           if (seen > 0.0) {
             light = curtain(a, l, 5.0, 2.1, uFlow * 0.55, 1.7, calm);
             if (uPower > 0.4) light += curtain(a + 0.314, l, 10.0, 1.2, uFlow * 0.33, 6.3, calm) * 0.75 * smoothstep(0.4, 1.0, uPower);
-            if (uPower > 1.02) light += curtain(a - 0.1, l, 15.0, 2.6, uFlow * 0.8, 11.9, calm) * 0.9 * smoothstep(1.0, 1.4, uPower);
           }
           // A deep glow in the middle, where everything comes from
           light += hues(0.86 - uFlow * 0.03) * exp(-r * 9.0) * 0.35 * uPower;
           float gone = r - uFlare * (0.5 + uFlare * 0.3), rim = (r - front) * 7.0;
           light *= 1.0 + 1.1 * exp(-gone * gone * 26.0) * exp(-uFlare * 0.9);
           light *= 0.62 + 0.75 * min(1.4, max(light.r, max(light.g, light.b)) * 1.6);
-          light *= uPower * 2.3 * seen;
+          light *= min(uPower, 1.0) * 2.3 * seen * (1.0 - 0.45 * smoothstep(1.0, 1.4, uPower)); // at the peak it steps back behind the new sky, see birth.ts
           light += hues(r * 1.4 - uTime * 0.2) * exp(-rim * rim * 7.0) * exp(-uBurst * 0.55) * 2.2;
           float most = max(light.r, max(light.g, light.b));
           light *= 1.0 / (1.0 + 0.9 * most); // a knee: rich, but never white

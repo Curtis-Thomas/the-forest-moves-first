@@ -222,6 +222,7 @@ export function makeRibbon(points: number, gap = 0.5, life = 3.5) {
 export type Ribbon = ReturnType<typeof makeRibbon>;
 
 type Spot = { x: number; y: number; z: number; size: number; up: number };
+const HORIZON = 4.7; // the height of the camera
 const BAR = 0.93, WIDE = 1.5; // the arches are wider than high, as the screen is
 /** A place on an arch. turn 0: the horizon on the right, half a round: the horizon on the left. */
 const arch = (turn: number, r: number, size: number, high: number, y = -3, z = -75, wide = WIDE): Spot => {
@@ -252,6 +253,14 @@ function way(k: number, row: number): Spot | null {
 /** The climax: the fox is the sky. One giant fox, then a small one far away, then three. */
 export function makeSkyFoxes() {
   const group = new THREE.Group(), all = [0, 1, 2, 3].map(k => ({ k, fox: makeFox(), light: makeRibbon(320, 1.5, 6), was: null as Spot | null }));
+  // Nothing of them is ever seen below the horizon: there every part of fox and light melts away.
+  const above = new Set<THREE.ShaderMaterial>();
+  for (const a of all) for (const o of [a.fox.group, a.light.mesh]) o.traverse(m => { if (m instanceof THREE.Mesh) above.add(m.material as THREE.ShaderMaterial); });
+  for (const m of above) {
+    m.vertexShader = 'varying vec2 vHigh;\n' + m.vertexShader.replace(/}\s*$/, ' vHigh = (inverse(projectionMatrix * viewMatrix) * gl_Position).yw; }');
+    m.fragmentShader = 'varying vec2 vHigh;\n' + m.fragmentShader.replace(/}\s*$/, ` float over = smoothstep(${HORIZON.toFixed(1)}, ${(HORIZON + 5).toFixed(1)}, vHigh.x / vHigh.y); if (over < 0.01) discard; gl_FragColor ${m.blending === THREE.AdditiveBlending ? '' : '.a'} *= over; }`);
+  }
+  for (const a of all) { a.light.mesh.renderOrder = -6.5; } // behind the sun and the moon, or they would burn out
   for (const a of all) { a.fox.group.visible = false; group.add(a.light.mesh, a.fox.group); }
   const f = new THREE.Vector3(), up = new THREE.Vector3(), side = new THREE.Vector3(), m = new THREE.Matrix4();
   let before = -99, strength = 0;
@@ -284,7 +293,7 @@ export function makeSkyFoxes() {
       }
       before = row;
       step(row, dt);
-      const goal = (row >= FADES ? Math.max(0, 1 - (row - FADES) / 3.6) : row >= LIFTS ? 0.5 : row >= HOLD ? 0.4 : 0.8) * (soft ? 0.6 : 1);
+      const goal = (row >= FADES ? Math.max(0, 1 - (row - FADES) / 3.6) : row >= LIFTS ? 0.42 : row >= HOLD ? 0.4 : 0.7) * (soft ? 0.6 : 1);
       strength += (goal - strength) * Math.min(1, dt * (goal < strength ? 1.6 : 7));
       for (const a of all) {
         a.light.set({ wild: 1, strength, seconds: seconds + a.k * 9 });
@@ -297,8 +306,8 @@ export function makeSkyFoxes() {
         side.crossVectors(up, f);
         a.fox.group.quaternion.setFromRotationMatrix(m.makeBasis(side, up, f));
         a.fox.group.position.set(p.x + up.x * hop, p.y + up.y * hop, p.z);
-        a.fox.group.scale.setScalar(p.size * (row >= LIFTS ? 1.35 : 1.1));
-        a.fox.pose(leap, seconds + a.k * 5, 0.42, soft ? 0.75 : 1); // gold and white enough to stand out from the sky it paints
+        a.fox.group.scale.setScalar(p.size * (row >= LIFTS ? 1.6 : 1.45));
+        a.fox.pose(leap, seconds + a.k * 5, 0.22, soft ? 0.8 : 1.15); // gold and white enough to stand out from the sky it paints
       }
     },
   };

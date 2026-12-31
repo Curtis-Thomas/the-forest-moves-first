@@ -1,9 +1,10 @@
-import { BETWEEN, BURST, CLOUD, CROSS, HIMMELI, HOME, LAKE, PLACES, SKY_MUSHROOMS, TAPIO, barSeconds, placeAt } from '../core/balance.ts';
-import { LAST, bar as written, gifts, leadChord, leadNote, type Note } from './score.ts';
+import { BURST, HIMMELI, HOME, HOME_ROW, LAKE, LANES, barSeconds, placeAt } from '../core/balance.ts';
+import { makeChart } from '../core/chart.ts';
+import { LAST, bar as written, gifts, stringNote, type Note } from './score.ts';
 import notes from './notes.json';
 
 // The orchestra is one finished track, music.mp3. It is played note by note from src/score.ts by real recordings, but not live: at the climax
-// that is more than a laptop can do. `bake` below makes it (see scripts/bake.md). Live on top: the mushrooms, the streak and the footsteps.
+// that is more than a laptop can do. `bake` below makes it (see scripts/bake.md). Live on top: the player's strings and the gifts of a streak.
 // The mix aims at about -20 LUFS where the sliders start: between the standard for console games (-24) and what is usual on phones (-16).
 const HITS = ['bdrum.mp3','shimmer.mp3','rain.mp3'], VOICES = ['kantele','harp','glock','chime','clarinet','violin']; // what is played live
 const REST = ['boom-1.wav','tap.wav','clap-1.wav','shaker.wav','frame-a.wav','frame-b.wav','frame-c.wav','bdrumf.mp3','crash.mp3','gong.mp3','swell.mp3','cranes.mp3']; // only for baking, in /orchestra
@@ -31,9 +32,9 @@ export async function loadBank(ctx: BaseAudioContext, all = false): Promise<Bank
   let a = 0, b = 0;
   const soft = (x: number, much: number) => (a += (x - a) * much), hiss = (x: number, much: number) => { b += (x - b) * much; return x - b; };
   for (const k of [0, 1, 2]) {
-    make(`leaf-${k}`, 0.13, (t, n) => hiss(n(), 0.35) * Math.exp(-t * 34) * (0.45 + 0.55 * Math.abs(Math.sin(t * (190 + k * 47)))) * 0.5);
-    make(`moss-${k}`, 0.14, (t, n) => soft(n(), 0.07 + k * 0.01) * Math.exp(-t * 30) * 2.4);
-    make(`drop-${k}`, 0.22, (t, n) => (Math.sin(6.283 * (430 + k * 90 + t * 1500) * t) * Math.exp(-t * 26) * 0.32 + hiss(n(), 0.5) * Math.exp(-t * 40) * 0.12) * Math.min(1, t * 400));
+
+
+
   }
   return bank;
 }
@@ -46,6 +47,48 @@ const SEAT: Record<string, [number, number]> = {
 };
 const seatOf = (voice: string) => SEAT[voice] ? voice : voice.startsWith('frame') ? 'frame' : voice.startsWith('choir') ? 'choir' : ['boom-1', 'clap-1', 'tap'].includes(voice) ? 'drums' : 'far';
 const EXACT = new Set(['boom-1', 'clap-1', 'bdrum', 'bdrumf', 'crash', 'timp', 'kantele']); // the player listens to these, so they never drift
+
+const skyName = (bar: number) => Array.from({ length: LANES }, (_, l) => stringNote(bar, l)).join('.');
+/** Makes every sound of the player's kantele once, finished: the string, the wood of the box, a soft harp and a breath under it.
+ *  string: one note. stray: the same with a hand on the strings. sky: all five and more, from the depth up to the harmonics. */
+async function stringBank(bank: Bank, rate: number) {
+  const bars = Array.from({ length: HOME_ROW }, (_, i) => i), all = [...new Set(bars.flatMap(i => Array.from({ length: LANES }, (_, l) => stringNote(i, l))))], skies = new Map(bars.filter(i => i >= BURST && placeAt(i) === HIMMELI).map(i => [skyName(i), i]));
+  const make = async (name: string, seconds: number, dark: number, notes: [string, number, number, number][], even = 0) => { // voice, note, when, how loud
+    const ctx = new OfflineAudioContext(1, Math.ceil(seconds * rate), rate), out = ctx.createGain();
+    out.connect(ctx.destination);
+    out.gain.setValueAtTime(1, seconds * 0.45);
+    out.gain.linearRampToValueAtTime(0, seconds - 0.01);
+    let box: AudioNode = out;
+    for (const [type, hz, q, db] of [['peaking', 460, 0.9, 4], ['peaking', 230, 0.8, 6], ['lowpass', 2900, 0.4, 0], ['lowpass', dark, 0.4, 0]] as const) { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = hz; b.Q.value = q; b.gain.value = db; b.connect(box); box = b; }
+    for (const [voice, midi, at, v] of notes) {
+      const hz = 440 * 2 ** ((midi - 69) / 12), tone = TONES[voice]?.reduce((a, b) => (Math.abs(Math.log(b[1] / hz)) < Math.abs(Math.log(a[1] / hz)) ? b : a)), b = bank.get(tone ? tone[0].replace(/\.\w+$/, '') : voice);
+      if (!b) continue;
+      const s = ctx.createBufferSource(), g = ctx.createGain(), breath = voice === 'clarinet';
+      s.buffer = b;
+      s.playbackRate.value = tone ? hz / tone[1] : 1.9;
+      s.connect(g).connect(voice === 'kantele' || voice === 'harp' ? box : out);
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.linearRampToValueAtTime(v, at + (breath ? 0.09 : 0.004)); // a fingertip, not a pick
+      if (breath) g.gain.setTargetAtTime(0, at + 0.25, 0.16);
+      s.start(at);
+    }
+    const done = await ctx.startRendering(), d = done.getChannelData(0), n = Math.min(d.length, rate / 2);
+    if (even) { // the recordings are not equally loud, but no string should stick out. High ones a little softer, and no hard edge on top
+      let sum = 0;
+      for (let i = 0; i < n; i++) sum += d[i] * d[i];
+      const g = 10 ** ((even - (notes[0][1] - 64) * 0.11) / 20) / Math.sqrt(sum / n);
+      for (let i = 0; i < d.length; i++) d[i] = Math.tanh(d[i] * g * 1.2) / 1.2;
+    }
+    bank.set(name, done);
+  };
+  await Promise.all([
+    ...all.map(m => make(`string-${m}`, 1.7, 2100, [['kantele', m, 0, 0.42], ['harp', m, 0, 0.36], ['harp', m - 12, 0, 0.2], ['clarinet', m - 12, 0, 0.09], ['bdrum', 0, 0, 0.06]], -15.5)),
+    ...all.map(m => make(`stray-${m}`, 0.32, 750, [['kantele', m, 0, 0.4], ['harp', m, 0, 0.25]], -21)),
+    ...[...skies].map(([name, i]) => { const five = [0, 1, 2, 3, 4].map(l => stringNote(i, l)); return make(`sky-${name}`, 2.8, 2600, [
+      ['harp', five[0] - 24, 0, 0.34], ['harp', five[0] - 12, 0, 0.3], ['harp', five[2] - 12, 0.012, 0.24], ...five.map((m, k): [string, number, number, number] => [k % 2 ? 'harp' : 'kantele', m, 0.02 + k * 0.032, 0.3]),
+      ['kantele', five[3], 0.12, 0.24], ['harp', five[2] + 12, 0.2, 0.2], ['harp', five[4] + 12, 0.27, 0.16], ['glock', five[2] + 12, 0.2, 0.05], ['glock', five[4] + 12, 0.28, 0.045], ['chime', five[3] + 12, 0.3, 0.08], ['clarinet', five[0], 0, 0.12], ['bdrum', 0, 0, 0.16]]); }),
+  ]);
+}
 
 export function makeMixer(ctx: BaseAudioContext, bank: Bank, raw = false) {
   const gain = (to: AudioNode, v = 1) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
@@ -78,16 +121,16 @@ export function makeMixer(ctx: BaseAudioContext, bank: Bank, raw = false) {
     chairs.set(name, g);
     return g;
   };
-  // The player's own instrument: three places from left to right, so a mushroom sounds where it stood.
-  const own = [-0.45, 0, 0.45].map(pan => { const p = ctx.createStereoPanner(); p.pan.value = pan; p.connect(sounds); p.connect(gain(room, 0.45)); const mild = ctx.createBiquadFilter(); mild.type = 'lowpass'; mild.frequency.value = 3200; mild.Q.value = 0.4; mild.connect(p); return gain(mild); }); // nothing sharp
+  // The player's own instrument: five strings from left to right.
+  const own = [-0.5, -0.25, 0, 0.25, 0.5].map(pan => { const p = ctx.createStereoPanner(); p.pan.value = pan; p.connect(sounds); p.connect(gain(room, 0.4)); return gain(p); });
   // The kantele is a wooden box, not only strings: a warm body, soft fingertips and no steel.
   const wood = new Map<AudioNode, AudioNode>();
-  for (const to of [chair('kantele'), ...own]) {
+  for (const to of [chair('kantele'), own[2]]) {
     const f = ([['lowpass', 1900, 0.4, 0], ['lowpass', 3000, 0.4, 0], ['peaking', 230, 0.8, 7], ['peaking', 460, 0.9, 5]] as [BiquadFilterType, number, number, number][]).map(([type, hz, width, db]) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = hz; b.Q.value = width; b.gain.value = db; return b; });
     f.forEach((b, k) => b.connect(f[k + 1] ?? to));
     wood.set(to, f[0]);
   }
-  const start = (name: string, t: number, v: number, rate: number, to: AudioNode, hold = 0, how: 'plain' | 'soft' | 'grow' = 'plain') => {
+  const start = (name: string, t: number, v: number, rate: number, to: AudioNode, hold = 0, how: 'plain' | 'soft' | 'grow' | 'whole' = 'plain') => {
     const b = bank.get(name);
     if (!b || v <= 0) return;
     const s = ctx.createBufferSource(), g = gain(to, v), at = Math.max(0, t);
@@ -95,7 +138,7 @@ export function makeMixer(ctx: BaseAudioContext, bank: Bank, raw = false) {
     s.playbackRate.value = rate;
     s.connect(g);
     s.start(at, how === 'grow' && name === 'swell' ? Math.max(0, 4.6 - hold) : 0); // so that the swell is at its height when it is cut
-    if (!hold && !raw && to !== veil && b.duration > RING) { // live notes ring out sooner, or they pile up and the computer cannot keep up
+    if (!hold && !raw && how !== 'whole' && b.duration > RING) { // live notes ring out sooner, or they pile up and the computer cannot keep up
       const end = at + (name === 'shimmer' ? 2.2 : RING);
       g.gain.setTargetAtTime(0, end - 0.45, 0.13);
       s.stop(end + 0.15);
@@ -152,38 +195,22 @@ export function makeMixer(ctx: BaseAudioContext, bank: Bank, raw = false) {
     bar(i: number, t: number, bar: number, times: number, all = false) {
       for (const n of all ? written(i, times) : gifts(i, times)) play(n, t + n.at * bar, n.long * bar);
       if (i < 0 || raw) return;
-      const place = placeAt(i), step = place === LAKE ? 'drop' : place === 0 || place === HOME ? 'leaf' : 'moss';
-      if (place < HIMMELI || place === HOME) for (let k = 0; k < 4; k++) start(`${step}-${Math.floor(Math.random() * 3)}`, t + (k / 4 + 0.125) * bar, 0.07 + Math.random() * 0.02, 0.92 + Math.random() * 0.16, own[1]);
     },
     end(t = ctx.currentTime) { if (raw) for (const n of LAST) play(n, t + n.at, n.long); else tape('last', t + 0.1, 0); },
     rain(v: number, t = ctx.currentTime) { rain.gain.setTargetAtTime(v * 0.13, t, 0.8); },
     quiet(t = ctx.currentTime) { rain.gain.setTargetAtTime(0, t, 0.5); },
     stop() { hush(ctx.currentTime, 0.2); },
-    /** A mushroom: the next note of the tune, with a soft body under it, and more sparkle the longer the streak. */
-    pick(row: number, between: boolean, lane = 2, times = 1, t = ctx.currentTime) {
-      const place = placeAt(row), midi = leadNote(row, between), to = own[lane < 2 ? 0 : lane > 2 ? 2 : 1], n = (voice: string, up: number, v: number, late = 0, hold = 0) => play({ voice, midi: midi + up, at: 0, long: hold, v }, t + late, hold, to);
-      if (place === HIMMELI) { // a whole chord, strummed upwards by kantele and harp
-        const chord = leadChord(row, between);
-        [chord[0] - 12, ...chord].forEach((m, j) => play({ voice: j % 2 ? 'kantele' : 'harp', midi: m, at: 0, long: 0, v: 0.32 }, t + j * 0.035, 0, to));
-        n('glock', 12, 0.05, 0.17);
-        start('bdrum', t, 0.1, 1.9, to);
-        return;
-      }
-      // Round and warm: harp and wood first, and a soft breath that carries the note on
-      n('harp', 0, 0.3);
-      n('harp', -12, 0.3);
-      n('kantele', 0, 0.3);
-      n('clarinet', -12, 0.13, 0, 0.3);
-      start('pop', t, 0.05, 1, to);
-      start('bdrum', t, 0.1, 1.9, to);
-      if (place === CLOUD) n('chime', 0, 0.26);
-      if (times > 1 || place >= TAPIO) n('glock', 12, 0.02 + times * 0.008, 0.012);
-      if (times > 3 && place < CLOUD) n('harp', 12, 0.12, 0.05);
+    /** The player plucks a string. Each sound was finished while loading, so this is one source and answers at once. */
+    pluck(bar: number, lane: number, how: 'perfect' | 'good' | 'stray' | 'sky', times = 1, t = ctx.currentTime) {
+      const row = Math.max(0, Math.min(HOME_ROW - 1, bar)), midi = stringNote(row, lane);
+      if (how === 'sky') return start(`sky-${skyName(row)}`, t, 0.5, 1, own[2], 0, 'whole');
+      if (how === 'stray') return start(`stray-${midi}`, t, 0.36, 1, own[lane], 0, 'whole');
+      start(`string-${midi}`, t, how === 'perfect' ? 0.66 : 0.58, 1, own[lane], 0, 'whole');
+      if (how === 'perfect' && times > 1) play({ voice: 'glock', midi: midi + 12, at: 0, long: 0, v: 0.012 + times * 0.006 }, t + 0.012, 0, own[lane]);
     },
     /** The streak reaches the next step: the harp runs up. */
     rise(row: number, t = ctx.currentTime) {
-      const base = leadNote(row, false) - 24;
-      [0, 5, 7, 12, 17, 19, 24].forEach((n, j) => play({ voice: 'harp', midi: base + n, at: 0, long: 0, v: 0.16 + j * 0.015 }, t + j * 0.045, 0));
+      [0, 12, 24].flatMap(up => [0, 1, 2].map(l => stringNote(Math.max(0, Math.min(HOME_ROW - 1, row)), l) - 12 + up)).forEach((n, j) => play({ voice: 'harp', midi: n, at: 0, long: 0, v: 0.16 + j * 0.015 }, t + j * 0.045, 0));
       start('shimmer', t, 0.2, 1.2, chair('far'));
     },
     /** The streak is gone: for a moment the orchestra plays behind a curtain. Then it opens again. */
@@ -192,13 +219,15 @@ export function makeMixer(ctx: BaseAudioContext, bank: Bank, raw = false) {
       veil.frequency.setTargetAtTime(650, t, 0.05);
       veil.frequency.setTargetAtTime(20000, t + 0.55, 0.6);
     },
-    stumble(t = ctx.currentTime) { start('bdrum', t, 0.4, 1.3, own[1]); start('leaf-0', t, 0.5, 0.6, own[1]); },
-    jacket(t = ctx.currentTime) { start('whoosh', t, 0.3, 0.8, own[1]); [86, 81, 78, 74].forEach((n, k) => play({ voice: 'kantele', midi: n, at: 0, long: 0, v: 0.35 }, t + 0.1 + k * 0.1, 0, own[1])); },
+    stumble(t = ctx.currentTime) { start('bdrum', t, 0.4, 1.3, own[2]);  },
+    jacket(t = ctx.currentTime) { start('whoosh', t, 0.3, 0.8, own[2]); [86, 81, 78, 74].forEach((n, k) => play({ voice: 'kantele', midi: n, at: 0, long: 0, v: 0.35 }, t + 0.1 + k * 0.1, 0, own[2])); },
   };
 }
 
 export async function makeSound() {
-  const ctx = new AudioContext({ latencyHint: 'balanced' }), mix = makeMixer(ctx, await loadBank(ctx));
+  const ctx = new AudioContext({ latencyHint: 'interactive' }), bank = await loadBank(ctx);
+  await stringBank(bank, ctx.sampleRate);
+  const mix = makeMixer(ctx, bank);
   let zero = 0, first = 0, starts: number[] = [], planned = 0, delay = 0;
   const time = (n: number) => {
     while (starts.length <= n) {
@@ -236,14 +265,16 @@ export async function makeSound() {
 export async function record(from: number, bars: number, music: number, sounds: number, times = 4) {
   let long = 0;
   for (let i = from; i < from + bars; i++) long += barSeconds(i);
-  const ctx = new OfflineAudioContext(2, Math.ceil((long + 0.3) * 44100), 44100), mix = makeMixer(ctx, await loadBank(ctx, true));
+  const ctx = new OfflineAudioContext(2, Math.ceil((long + 0.3) * 44100), 44100), bank = await loadBank(ctx, true);
+  await stringBank(bank, 44100);
+  const mix = makeMixer(ctx, bank);
   mix.volume(music, sounds);
   let t = 0.1;
+  const chart = makeChart().filter(n => n.fork < 0 || n.rich);
   for (let i = from; i < from + bars; i++) {
-    const bar = barSeconds(i), place = placeAt(i);
+    const bar = barSeconds(i);
     mix.bar(i, t, bar, times, true);
-    if (place === HIMMELI) (SKY_MUSHROOMS[i - BURST] ?? []).forEach((m, second) => { if (m) mix.pick(i, !second, 2, times, t + bar * (second ? CROSS : BETWEEN)); });
-    else if (i % 5 !== 4) { mix.pick(i, false, i % 5, times, t + bar * CROSS); if (PLACES[place].between && i % 2) mix.pick(i, true, 2, times, t + bar * BETWEEN); }
+    for (const n of chart) if (n.bar === i) for (const l of n.lanes) mix.pluck(i, l, n.lanes.length > 2 && placeAt(i) === HIMMELI ? 'sky' : 'perfect', times, t + (n.t - i) * bar);
     t += bar;
   }
   const all = await ctx.startRendering();
@@ -262,3 +293,4 @@ export async function bake(from: number, bars: number) {
   const all = await ctx.startRendering();
   return [all.getChannelData(0), all.getChannelData(1)];
 }
+export { stringBank };

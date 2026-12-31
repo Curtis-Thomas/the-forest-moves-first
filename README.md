@@ -3,32 +3,38 @@
 A small browser game for [The Map Moves First](https://itch.io/jam/the-map-moves-first), a 3 day game jam
 (30 December 2026 to 2 January 2027). Work on this game started when the jam opened.
 
-Supper needs mushrooms, and Aunt Aino has made you tea. The wood is just behind the house. But the forest moves first.
+Supper needs mushrooms, and Aunt Aino has made you tea. The wood is just behind the house. But the forest moves first, and it closes the way. Play your kantele, and it opens.
 
-One run is the whole game: about four minutes, start to end, and nobody can fail. **Play it before you read on, it is best as a surprise.**
+One run is the whole game: under four minutes, start to end, and nobody can fail. **Play it before you read on, it is best as a surprise.**
 
 ## How it plays
 
-**Boom: the forest moves. Clap: you move.** Every strip that moves does so on the same boom, so you can always count on it.
+**The forest moves, and you play the way open.** Every fourth bar a gate of trees grows across your path. The five lanes are the five strings of a small kantele. Every note you play in time opens the gate a little more. Miss them, and you squeeze through between the branches.
 
-- Eight scenes, built like an opera: calm, wonder, joy, awe, euphoria, the climax, a cloud, and home again. Each one adds something.
-- The safe way has few mushrooms. The risky way has many. Every mushroom plays the next note of the tune.
-- Moves on the beat and mushrooms build a streak. The longer the streak, the more mushrooms count and the more the orchestra plays. One miss is forgiven. Two in a row end the streak.
-- The tempo grows by itself, the same for everybody, up to the climax. There the forest opens: nothing to avoid, only a sky to look at.
+- **Theme:** the way home is rearranged again and again while you are on it. You see each gate long before you reach it, and what you play decides how far it opens.
+- **Forks:** now and then the path splits. The left side is easy, the right side has more strings and more mushrooms. The first string you play decides, and the forest closes the other way.
+- Eight scenes, built like an opera, from one string at a time to three at once. The climax is meant to be very hard. Nobody has to manage it all.
+- A long streak makes every mushroom count more, and more of the orchestra plays. One miss is forgiven. Two in a row end the streak.
 - Nobody loses. Every run comes home, with one to five stars.
-- The five best baskets are remembered on this device.
+- The notes and the music are the same in every run, so you can learn them like a piece of music.
+- "Fewer notes" on the first page makes it gentler. The five best baskets are remembered on this device.
 
 | Key | Does |
 |---|---|
-| Left and right, or A and D | Change lane |
+| D, F, Space, J, K (or 1 to 5) | The five strings, from left to right |
 | Esc or P | Pause |
 
-On a phone: swipe. The orchestra is one finished track, made from about 170 recordings of real instruments, plus a small choir and a deep bass that were made for this game with `scripts/voices.mjs`. The mushrooms and the extra instruments for a long streak are played live on top. After a change in the music the track has to be made again, see `scripts/bake.md`. The whole piece is written down in `src/score.ts`.
+On a phone: tap the five strings, with several fingers if you like. It runs in the browser, nothing has to be installed.
 
-The night scenes have glowing trees, a fox of light and northern lights. Near the end the screen goes black for about five seconds, and then the sky bursts into strong, moving patterns of colour. "Softer light" on the first page turns them down.
+The orchestra is one finished track, made from about 170 recordings of real instruments, plus a small choir and a deep bass that were made for this game with `scripts/voices.mjs`. Your strings and the extra instruments for a long streak are played live on top. The piece is written down in `src/score.ts`, your part in `core/chart.ts`. After a change in the music the track has to be made again, see `scripts/bake.md`.
+
+The night scenes have glowing trees, a fox of light and northern lights. Near the end the screen goes black for about a second, and then the sky bursts into strong, moving patterns of colour. "Softer light" on the first page turns them down.
 
 ## What is Finnish about it
 
+- **The kantele** is the old Finnish string instrument, and the smallest ones have five strings. In the Kalevala, Vainamoinen plays it and all of nature comes to listen: the animals and the people of the forest, the fish, and the people of the water with Ahto, whose beard is sea grass. That is what happens here, scene by scene.
+- **The sun and the moon**: in the Kalevala, Louhi, the mistress of the North, hides them in a mountain, and the world goes dark until they are free again.
+- **The egg**: in the first poem of the Kalevala the world is made from broken eggs: earth and sky, sun and moon, stars and clouds.
 - **Metsanpeitto** (forest cover): in Finnish folklore the forest can hide people, who then walk in circles and no longer know familiar places. Turning your clothes inside out was one way to get free. That is what the jacket does.
 - **Tapio** is the spirit of the forest. The old forest is his.
 - **Revontulet**, the word for the northern lights, is often explained as "fox fires": a fox runs over the fells and its tail throws light into the sky.
@@ -38,7 +44,7 @@ The night scenes have glowing trees, a fox of light and northern lights. Near th
 - **Aarnivalkea**: the pale flames in Tapio's forest, said to burn over hidden treasure.
 - September is mushroom time, the birches turn gold, cranes fly south, and the nights are dark enough for northern lights again.
 - Chaga from birches was brewed in Finland as a coffee substitute in the war years.
-- The melody uses the five notes D E F sharp G A, like a five string kantele. The instrument you hear is a plucked psaltery, a relative, not a real kantele.
+- The five strings change their tuning with the harmony, which a real kantele cannot do while you play. The instrument you hear is a plucked psaltery, a relative, not a real kantele.
 
 The game takes liberties: nobody can run over a lake, cloudberries are ripe in late summer and not in September, and all this does not happen in four minutes. Or does it?
 

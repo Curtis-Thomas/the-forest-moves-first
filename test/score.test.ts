@@ -1,17 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BURST, CLOUD, FADES, FLARES, FOX, HIMMELI, HOLD, HOME, HOME_ROW, LAKE, LIFTS, SKY, STARTS, TAPIO, placeAt } from '../core/balance.ts';
-import { bar, leadChord, leadNote } from '../src/score.ts';
+import { BURST, CLOUD, FADES, FLARES, FOX, HIMMELI, HOLD, HOME, HOME_ROW, LAKE, LIFTS, SKY, SPRUCE, STARTS, TAPIO, placeAt } from '../core/balance.ts';
+import { bar, chordAt, stringNote } from '../src/score.ts';
 
 const D_MAJOR = new Set([2, 4, 6, 7, 9, 11, 1]);
 const DRUMS = /^(boom|clap|frame|bdrum|crash|gong|shimmer|swell|cranes|shaker|timp)/;
 const voices = (i: number) => new Set(bar(i).map(n => n.voice)).size;
-const black = (i: number) => i >= SKY && i < BURST;
-test('every note is in the key, also the ones the player plays', () => {
+const much = (i: number) => bar(i).reduce((n, x) => n + x.v * (x.grow ? 0.45 : 1), 0); // what grows from nothing is only loud at its end
+const mean = (from: number, to: number) => { let s = 0; for (let i = from; i < to; i++) s += much(i); return s / (to - from); };
+test('every note is in the key', () => {
   for (let i = -1; i < HOME_ROW; i++) {
-    const up = i >= LIFTS && i < STARTS[HOME] ? 2 : 0, fits = (m: number) => D_MAJOR.has((m - up + 120) % 12);
-    for (const n of bar(i, 4)) if (!DRUMS.test(n.voice)) assert.ok(fits(n.midi), `bar ${i}: ${n.voice} ${n.midi}`);
-    if (i >= 0) for (const b of [true, false]) assert.ok(fits(leadNote(i, b)) && leadChord(i, b).length === 3 && leadChord(i, b).every(fits));
+    const up = i >= LIFTS && i < STARTS[HOME] ? 2 : 0;
+    for (const n of bar(i, 4)) if (!DRUMS.test(n.voice)) assert.ok(D_MAJOR.has((n.midi - up + 120) % 12), `bar ${i}: ${n.voice} ${n.midi}`);
+  }
+});
+test('the five strings rise from left to right and always fit the harmony, whatever is played together', () => {
+  for (let i = 0; i < HOME_ROW; i++) {
+    const up = i >= LIFTS && i < STARTS[HOME] ? 2 : 0, fits = new Set(chordAt(i).notes.map(n => (n + up) % 12)), five = [0, 1, 2, 3, 4].map(l => stringNote(i, l));
+    for (const [l, n] of five.entries()) { assert.ok(fits.has(n % 12), `bar ${i}, string ${l}`); if (l) assert.ok(n > five[l - 1]); }
+    assert.ok(five[0] >= 64 && five[4] <= 85);
   }
 });
 test('the orchestra grows, and leaves again', () => {
@@ -19,31 +26,35 @@ test('the orchestra grows, and leaves again', () => {
   assert.ok(voices(1) <= 5, 'it begins small');
   assert.ok(most(LAKE) > voices(1));
   assert.ok(voices(STARTS[TAPIO] + 5) < voices(STARTS[TAPIO] - 8), 'the old forest is nearly silent');
-  assert.ok(most(FOX) > most(LAKE) && voices(BURST) > most(FOX) && voices(LIFTS) > most(FOX));
+  assert.ok(most(FOX) > most(LAKE) && voices(LIFTS) > most(FOX));
   assert.ok(voices(STARTS[CLOUD] + 9) < most(FOX) && voices(HOME_ROW - 1) <= 9);
 });
-test('black: only a heartbeat, then something that grows, then a gap of silence', () => {
-  assert.equal(bar(SKY).length, 0);
-  for (let i = SKY; i < BURST; i++) for (const n of bar(i, 4)) {
-    assert.ok(/^(bdrumf?|harp|chime|choir-oo|trem|timproll|swell)$/.test(n.voice), n.voice);
-    if (i === BURST - 1) assert.ok(n.at + n.long <= 0.9, 'something sounds in the gap');
+test('birches, spruces and lake: each has a beginning, and a height near its end', () => {
+  for (const p of [0, SPRUCE, LAKE]) { const a = STARTS[p], z = STARTS[p + 1]; assert.ok(mean(z - 5, z - 1) > mean(a + 1, a + 5) * 1.25, `place ${p}`); }
+});
+test('no rest from the fox to the peak: it grows into the dark, through it, and up', () => {
+  const f = STARTS[FOX];
+  assert.ok(mean(f, f + 9) < mean(f + 9, f + 18) && mean(f + 9, f + 18) < mean(f + 18, f + 27) && mean(f + 18, f + 27) < mean(f + 27, SKY));
+  for (let i = f; i < FADES; i++) {
+    const n = bar(i);
+    assert.ok(n.some(x => x.voice === 'boom-1') && n.filter(x => x.voice === 'deep').length === 8, `the pulse stops in bar ${i}`);
+    assert.ok(much(i) > mean(f, f + 9) * 0.75, `bar ${i} is a hole`);
   }
+  const black = bar(SKY).filter(n => n.grow);
+  assert.ok(black.length > 8 && black.every(n => n.at + n.long > 0.98), 'a gap before the burst');
+  for (let i = HOLD + 1; i < LIFTS; i++) assert.ok(much(i) > much(i - 1), `the climb sinks in bar ${i}`);
+  for (let i = 0; i < HOME_ROW; i++) if (i < LIFTS || i >= FADES) assert.ok(much(i) < much(LIFTS), `bar ${i} is louder than the peak`);
 });
-test('the held breath is tender, the peak is the fullest of all', () => {
-  for (const i of [HOLD, HOLD + 1]) assert.ok(!bar(i, 4).some(n => /^(boom|clap|bdrum|timp|trumpet|crash|spic)/.test(n.voice)));
-  const much = (i: number) => bar(i, 4).reduce((n, x) => n + x.v, 0);
-  assert.ok(much(HOLD) < much(BURST) * 0.6);
-  for (let i = 0; i < HOME_ROW; i++) if (i < LIFTS || i >= FADES) assert.ok(much(i) < much(LIFTS), `bar ${i}`);
-});
-test('trumpets, bells, crash cymbals and the full choir wait for the burst, and boom and clap are there to run to', () => {
+test('trumpets, bells and crash cymbals wait for the burst, and boom and clap are there to play to', () => {
   for (let i = 0; i < HOME_ROW; i++) {
     const has = (v: string) => bar(i).some(n => n.voice === v);
-    if (i < BURST) for (const v of ['trumpet', 'bells', 'crash', 'choir-ah']) assert.equal(has(v), false, `${v} in bar ${i}`);
-    if (placeAt(i) !== CLOUD && !black(i) && i !== HOLD && i !== HOLD + 1) assert.ok(has('boom-1') && has('clap-1'), `bar ${i}`);
+    if (i < BURST) for (const v of ['trumpet', 'bells', 'crash']) assert.equal(has(v), false, `${v} in bar ${i}`);
+    if (i < SKY) assert.equal(has('choir-ah'), false);
+    if (placeAt(i) !== CLOUD) assert.ok(has('boom-1') && has('clap-1'), `bar ${i}`);
   }
 });
 test('no layer jumps in or out, but for the great moments', () => {
-  for (let i = 1; i < HOME_ROW; i++) if ((i < SKY || i > STARTS[CLOUD] + 2)) assert.ok(Math.abs(voices(i) - voices(i - 1)) <= 7, `bar ${i}: ${voices(i - 1)} to ${voices(i)}`);
+  for (let i = 1; i < HOME_ROW; i++) if (i < SKY || i > STARTS[CLOUD] + 2) assert.ok(Math.abs(voices(i) - voices(i - 1)) <= 7, `bar ${i}: ${voices(i - 1)} to ${voices(i)}`);
 });
 test('the bass moves more and more: held, twice a bar, then a pulse', () => {
   const deep = (i: number) => bar(i).filter(n => n.voice === 'deep').length;

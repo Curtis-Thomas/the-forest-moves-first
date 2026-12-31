@@ -34,3 +34,5 @@ button:disabled { background:#cbbfa8; color:#5c5046; cursor:default; }
 .result { display:grid; grid-template-columns:repeat(4, 1fr); } .result div { min-width:0; }
 #times { transition:opacity .2s; } #times.shaky { opacity:.4; }
 #dark { position:fixed; inset:0; background:#000; opacity:0; pointer-events:none; }
+.keys { display:flex; gap:10px; margin:4px 0 14px !important; } kbd { font:700 20px/1 system-ui, sans-serif; background:var(--tar); border:3px solid; border-radius:22px; min-width:46px; padding:9px 12px; text-align:center; } .k0 { color:#ffb04a; } .k1 { color:#ff8093; } .k2 { color:#fff0bf; } .k3 { color:#5fe0c4; } .k4 { color:#a596ff; }
+#caps, #times { display:inline-block; transform-origin:left bottom; }
