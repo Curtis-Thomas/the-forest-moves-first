@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BURST, CLOUD, FADES, FLARES, FOX, HIMMELI, HOLD, HOME, HOME_ROW, LAKE, LIFTS, SKY, SPRUCE, STARTS, TAPIO, placeAt } from '../core/balance.ts';
+import { BURST, CLOUD, FADES, FLARES, FOX, HEAVEN, HIMMELI, HOLD, HOME, HOME_ROW, LAKE, LIFTS, RISES, SKY, SPRUCE, STARTS, TAPIO, placeAt } from '../core/balance.ts';
 import { bar, chordAt, stringNote } from '../src/score.ts';
 
 const D_MAJOR = new Set([2, 4, 6, 7, 9, 11, 1]);
@@ -10,15 +10,15 @@ const much = (i: number) => bar(i).reduce((n, x) => n + x.v * (x.grow ? 0.45 : 1
 const mean = (from: number, to: number) => { let s = 0; for (let i = from; i < to; i++) s += much(i); return s / (to - from); };
 test('every note is in the key', () => {
   for (let i = -1; i < HOME_ROW; i++) {
-    const up = i >= LIFTS && i < STARTS[HOME] ? 2 : 0;
+    const up = i < LIFTS || i >= STARTS[HOME] ? 0 : i < HEAVEN ? 2 : 4;
     for (const n of bar(i, 4)) if (!DRUMS.test(n.voice)) assert.ok(D_MAJOR.has((n.midi - up + 120) % 12), `bar ${i}: ${n.voice} ${n.midi}`);
   }
 });
 test('the five strings rise from left to right and always fit the harmony, whatever is played together', () => {
   for (let i = 0; i < HOME_ROW; i++) {
-    const up = i >= LIFTS && i < STARTS[HOME] ? 2 : 0, fits = new Set(chordAt(i).notes.map(n => (n + up) % 12)), five = [0, 1, 2, 3, 4].map(l => stringNote(i, l));
+    const up = i < LIFTS || i >= STARTS[HOME] ? 0 : i < HEAVEN ? 2 : 4, fits = new Set(chordAt(i).notes.map(n => (n + up) % 12)), five = [0, 1, 2, 3, 4].map(l => stringNote(i, l));
     for (const [l, n] of five.entries()) { assert.ok(fits.has(n % 12), `bar ${i}, string ${l}`); if (l) assert.ok(n > five[l - 1]); }
-    assert.ok(five[0] >= 64 && five[4] <= 85);
+    assert.ok(five[0] >= 64 && five[4] <= 87);
   }
 });
 test('the orchestra grows, and leaves again', () => {
@@ -43,7 +43,9 @@ test('no rest from the fox to the peak: it grows into the dark, through it, and 
   const black = bar(SKY).filter(n => n.grow);
   assert.ok(black.length > 8 && black.every(n => n.at + n.long > 0.98), 'a gap before the burst');
   for (let i = HOLD + 1; i < LIFTS; i++) assert.ok(much(i) > much(i - 1), `the climb sinks in bar ${i}`);
+  for (let i = RISES + 1; i < HEAVEN; i++) assert.ok(much(i) > much(i - 1), `the second climb sinks in bar ${i}`);
   for (let i = 0; i < HOME_ROW; i++) if (i < LIFTS || i >= FADES) assert.ok(much(i) < much(LIFTS), `bar ${i} is louder than the peak`);
+  assert.ok(much(RISES) < much(RISES - 1) && mean(HEAVEN, HEAVEN + 8) > mean(LIFTS, RISES) * 1.08 && mean(HEAVEN + 8, FADES) > mean(LIFTS, RISES) * 1.08, 'heaven is the highest of all');
 });
 test('trumpets, bells and crash cymbals wait for the burst, and boom and clap are there to play to', () => {
   for (let i = 0; i < HOME_ROW; i++) {

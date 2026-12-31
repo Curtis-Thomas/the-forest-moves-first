@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { BURST, FADES, HOLD, LIFTS, SKY } from '../core/balance.ts';
+import { BURST, FADES, HEAVEN, HOLD, LIFTS, RISES, SKY } from '../core/balance.ts';
+import { makeBirds } from './birds.ts';
 import type { Now, Scene } from './scene.ts';
 
 // The climax as the Kalevala tells it. The sun and the moon came down into the trees to hear the kantele, and Louhi hid them in a
@@ -102,12 +103,12 @@ function makeLight(kind: 0 | 1, hits: { value: number[] }) {
 
 /** The new sky: old patterns, field upon field, that stream out of one point and over her head. All of it is one drawing. */
 function makeVault(hits: { value: number[] }) {
-  const u = { uFront: { value: 0 }, uSecond: { value: 0 }, uFlow: { value: 0 }, uShine: { value: 0 }, uAway: { value: 0 }, uHits: hits, uMiddle: { value: 28 }, uSeconds: { value: 0 } };
+  const u = { uFront: { value: 0 }, uSecond: { value: 0 }, uFlow: { value: 0 }, uShine: { value: 0 }, uAway: { value: 0 }, uHits: hits, uMiddle: { value: 28 }, uSeconds: { value: 0 }, uGlory: { value: 0 } };
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(420, 300), new THREE.ShaderMaterial({
     uniforms: u, transparent: true, depthWrite: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     vertexShader: 'varying vec3 vW; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `
-      uniform float uFront, uSecond, uFlow, uShine, uAway, uMiddle, uSeconds; uniform float uHits[4]; varying vec3 vW; ${ORNAMENT}
+      uniform float uFront, uSecond, uFlow, uShine, uAway, uMiddle, uSeconds, uGlory; uniform float uHits[4]; varying vec3 vW; ${ORNAMENT}
       const float N = 20.0;
       void main() {
         float h = vW.y - ${EYE.toFixed(1)}, water = step(h, 0.0);
@@ -125,9 +126,12 @@ function makeVault(hits: { value: number[] }) {
         for (int k = 0; k < 4; k++) { float d = (r - 6.0 - uHits[k] * 85.0) / 9.0; lit += exp(-d * d) * exp(-uHits[k] * 1.1); }
         lit = min(1.2, lit);
         vec3 gold = vec3(1.0, 0.62, 0.17), color = mix(gold, mix(hue(ring * 0.13 + 0.92 + a * 0.159 * 2.0), gold, 0.38), 0.25 + 0.65 * rich);
+        color = mix(color, vec3(1.0, 0.86, 0.60), 0.38 * uGlory); // in heaven everything turns to light
         float near = smoothstep(9.0, 22.0, r), far = 1.0 - 0.45 * smoothstep(60.0, 150.0, r);
         float wash = 0.5 + 0.5 * sin(a * 10.0 + sin(l * 2.0) * 0.8);
         vec3 cloth = mix(vec3(0.030, 0.006, 0.075), mod(ring, 2.0) < 0.5 ? vec3(0.13, 0.010, 0.075) : vec3(0.008, 0.045, 0.14), 0.35 + 0.65 * rich); // the ground the pattern is woven on
+        cloth = mix(cloth, mix(vec3(0.42, 0.17, 0.20), vec3(0.10, 0.10, 0.34), smoothstep(15.0, 95.0, r)), 0.5 * uGlory);
+        lace *= 1.0 - 0.32 * uGlory;
         vec3 c = cloth * (0.7 + 0.6 * wash) * (1.0 + 2.2 * lit) + color * (lace * (0.95 + 0.5 * lit) + border * 0.8) * far + color * 0.16 * lit;
         c += gold * rim * 0.45 + mix(gold, vec3(1.0, 0.25, 0.6), 0.5) * rim2 * 0.38;
         float gone = 1.0 - uAway;
@@ -278,7 +282,7 @@ function makeThreads() {
 }
 
 export function makeBirth(): Scene {
-  const group = new THREE.Group(), hits = { value: [9, 9, 9, 9] }, sun = makeLight(0, hits), moon = makeLight(1, hits), vault = makeVault(hits), egg = makeEgg(), shards = makeShards(150), stars = makeStars(420), threads = makeThreads();
+  const group = new THREE.Group(), hits = { value: [9, 9, 9, 9] }, sun = makeLight(0, hits), moon = makeLight(1, hits), vault = makeVault(hits), egg = makeEgg(), shards = makeShards(150), stars = makeStars(420), threads = makeThreads(), birds = makeBirds();
   const night = new THREE.Mesh(new THREE.PlaneGeometry(420, 260), new THREE.ShaderMaterial({ // Louhi's darkness, coming out of the mountain ahead
     uniforms: { uT: { value: 0 } }, transparent: true, depthWrite: false, fog: false,
     vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -287,7 +291,7 @@ export function makeBirth(): Scene {
   night.position.set(0, EYE, -110);
   night.renderOrder = -6;
   night.frustumCulled = false;
-  group.add(vault.mesh, night, sun.group, moon.group, egg.mesh, shards.mesh, stars.mesh, ...threads.all.map(t => t.mesh));
+  group.add(vault.mesh, night, sun.group, moon.group, egg.mesh, shards.mesh, stars.mesh, birds.group, ...threads.all.map(t => t.mesh));
   let turn = 0, flow = 0, narrow = 1;
   const middle = { x: 0, y: 28 };
   vault.mesh.onBeforeRender = sun.group.children[0].onBeforeRender = (r, _s, camera) => { narrow = Math.min(1, (camera as THREE.PerspectiveCamera).aspect / 1.6); stars.u.uTall.value = r.getDrawingBufferSize(new THREE.Vector2()).y; };
@@ -299,7 +303,8 @@ export function makeBirth(): Scene {
       hits.value = hits.value.map(h => Math.min(9, h + dt));
       if (!group.visible) return;
       const calm = soft ? 0.62 : 1, big = 0.55 + 0.45 * narrow, side = narrow, pulse = soft ? 0 : boom;
-      const free = at - BURST, hold = at - HOLD, life = at - LIFTS, gone = ramp(FADES, FADES + 3, at);
+      const free = at - BURST, hold = at - HOLD, life = at - LIFTS, climb = at - RISES, holy = at - HEAVEN, gone = ramp(FADES, FADES + 3, at);
+      const drawn = holy < 0 ? ramp(0, 3.9, climb) : 0, glory = holy < 0 ? 0 : out(holy / 1.2); // the second climb: the whole sky is drawn back into the sun, and then given back as light
       for (const l of [sun, moon]) { l.u.uSeconds.value = seconds * (soft ? 0.5 : 1); l.u.uRays.value = soft ? 0.6 : 1; }
 
       // Before the dark: they came down to listen. Then something swallows them.
@@ -318,10 +323,11 @@ export function makeBirth(): Scene {
         sun.put(lerp(-Math.cos(a) * 66 * side * leap, 0, pull), lerp(lerp(2, 30 + 7 * rise, leap), middle.y, pull), FAR, size, shine, leap);
         moon.put(lerp(Math.cos(a) * 66 * side * leap, 0, pull), lerp(lerp(2, 33 + 7 * rise, leap), middle.y, pull), FAR - 2, size * 0.84, shine, leap);
       } else {
+        middle.y = 28 + 4 * ramp(0, 4, climb);
         // The yolk is the sun, and it stands in the middle of the new sky. The white becomes the moon, which comes round it.
         const grow = out(life / 1.4), peak = ramp(4, 4.7, life), a = 2.5 - life * 0.3, far = 40 * out(life / 2.4);
-        sun.put(0, middle.y, FAR, (lerp(9, 15.5, grow) + 3.5 * peak) * big * (1 + 0.04 * pulse), calm * (1 - gone), grow);
-        moon.put(Math.cos(a) * far * 1.35 * side, middle.y + 2 + Math.sin(a) * far * 0.62, FAR + 3, (5 + 3.5 * grow) * big, calm * ramp(0.1, 1, life) * (1 - gone), grow);
+        sun.put(0, middle.y, FAR, (lerp(9, 15.5, grow) + 3.5 * peak - 8 * drawn + 5 * glory) * big * (1 + (0.04 + 0.05 * drawn) * pulse), calm * (1 - gone), grow);
+        moon.put(Math.cos(a) * far * 1.35 * side * (1 - drawn), middle.y + 2 + Math.sin(a) * far * 0.62 * (1 - drawn), FAR + 3, (5 + 3.5 * grow) * big, calm * ramp(0.1, 1, life) * (1 - gone) * (1 - ramp(0.8, 1, drawn)) * (holy < 0 ? 1 : ramp(0.2, 1.2, holy)), grow);
       }
 
       // The egg rises out of the horizon and grows with every bar, and with every bar it breaks a little more.
@@ -336,19 +342,21 @@ export function makeBirth(): Scene {
         egg.u.uShine.value = 1 - ramp(1.6, 3, life);
         egg.u.uSeconds.value = seconds;
       }
-      const since = life >= 4 && life < 8 ? life - 4 : life >= 0 ? life : free;
+      const since = holy >= 0 ? (holy < 4 ? holy : holy < 8 ? holy - 4 : holy - 8) : climb >= 0 ? 9 : life >= 4 && life < 8 ? life - 4 : life >= 0 ? life : free;
       shards.mesh.visible = free >= 0 && since < 3.2;
       shards.u.uT.value = since; shards.u.uShine.value = calm;
       shards.mesh.position.set(0, free >= 0 && life < 0 ? 5 : middle.y, FAR + 8);
 
       // The upper half becomes the sky.
       vault.mesh.visible = life >= 0 && gone < 1;
-      flow += dt * (soft ? 0.1 : 0.16 + 0.12 * ramp(4, 5, life));
-      vault.u.uFront.value = 6 + 210 * ramp(0, 1, out(life / 2.6)) * Math.min(1, 0.35 + life * 0.4);
-      vault.u.uSecond.value = life < 4 ? 0 : 210 * out((life - 4) / 2.8);
+      flow += dt * (soft ? 0.1 : 0.16 + 0.12 * ramp(4, 5, life) + 0.14 * glory - 0.5 * ramp(0, 0.2, drawn) * (1 - glory));
+      vault.u.uFront.value = 6 + 210 * ramp(0, 1, out((holy < 0 ? life : holy) / 2.6)) * Math.min(1, 0.35 + (holy < 0 ? life : holy) * 0.4) * (1 - 0.9 * drawn);
+      vault.u.uGlory.value = glory;
+      vault.u.uSecond.value = climb >= 0 ? 210 : life < 4 ? 0 : 210 * out((life - 4) / 2.8);
       vault.u.uFlow.value = flow; vault.u.uSeconds.value = seconds; vault.u.uShine.value = calm * Math.min(1, life * 6); vault.u.uAway.value = gone; vault.u.uMiddle.value = middle.y;
       stars.mesh.visible = life >= 0;
       stars.u.uT.value = Math.max(0, life); stars.u.uShine.value = calm * ramp(0, 0.6, life) * (1 - gone); stars.u.uSeconds.value = seconds;
+      birds.draw(climb - 1.5, holy < 0 ? 0 : out(holy / 3), calm * (1 - gone), seconds * (soft ? 0.6 : 1), middle.y);
       for (const t of threads.all) { t.u.uT.value += dt; t.mesh.visible = t.u.uT.value < 1.3; t.u.uShine.value = calm; }
     },
   };

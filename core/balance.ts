@@ -14,7 +14,7 @@ export const STRAYS = 5; // so many strings plucked beside the music, one after 
 export const LOST = 4, FREE_BARS = 8; // after so many misses in a row the jacket is turned, and for so many bars every string is right
 
 export type Place = { key: string; name: string; line: string; hint: string; worth: number; strips: number };
-// One run, start to end, under four minutes, built like an opera: calm, wonder, joy, awe, euphoria, the climax, peace, home.
+// One run, start to end, about four minutes, built like an opera: calm, wonder, joy, awe, euphoria, the climax, peace, home.
 // One evening in September: mushroom time, golden birches, and nights dark enough for northern lights again.
 export const PLACES: Place[] = [
   { key: 'birch', name: 'The birch wood', line: 'Five strings, and the trees listen.', hint: 'Play the string when its light reaches you', worth: 1, strips: 12 },
@@ -22,7 +22,7 @@ export const PLACES: Place[] = [
   { key: 'lake', name: 'The lake', line: 'The water people rise to listen.', hint: 'Two lights together: two strings at once', worth: 3, strips: 36 },
   { key: 'tapio', name: "Tapio's forest", line: 'Shh. It is listening.', hint: '', worth: 4, strips: 36 },
   { key: 'fox', name: 'The fox fires', line: 'Follow the fox.', hint: '', worth: 5, strips: 36 },
-  { key: 'himmeli', name: 'The sky opens', line: '', hint: '', worth: 5, strips: 23 },
+  { key: 'himmeli', name: 'The sky opens', line: '', hint: '', worth: 5, strips: 39 },
   { key: 'cloud', name: 'On a cloud', line: 'Just float.', hint: '', worth: 5, strips: 14 },
   { key: 'home', name: 'Home', line: 'The same evening. The same birches.', hint: '', worth: 1, strips: 10 },
 ];
@@ -31,8 +31,9 @@ export const STARTS = PLACES.map((_, p) => PLACES.slice(0, p).reduce((n, q) => n
 export const HOME_ROW = STARTS[HOME] + PLACES[HOME].strips;
 export const WAKES = STARTS[TAPIO] + 12; // the bar in which the old forest wakes up
 // The climax, bar by bar. SKY: one single black bar, and the music grows right through it. BURST: the sun and the moon break free.
-// HOLD: everything climbs, without a rest. LIFTS: the peak, up a whole tone, the sky is born. FADES: it lets go, into the cloud.
-export const SKY = STARTS[HIMMELI], BURST = SKY + 1, HOLD = BURST + 8, LIFTS = HOLD + 4, FADES = LIFTS + 8;
+// HOLD: everything climbs, without a rest. LIFTS: the peak, up a whole tone, the sky is born. RISES: it climbs once more.
+// HEAVEN: the highest of all, up another whole tone, and the birds fly their path. FADES: it lets go, into the cloud.
+export const SKY = STARTS[HIMMELI], BURST = SKY + 1, HOLD = BURST + 8, LIFTS = HOLD + 4, RISES = LIFTS + 8, HEAVEN = RISES + 4, FADES = HEAVEN + 12;
 export const placeAt = (row: number) => Math.max(0, STARTS.findLastIndex(s => row >= s));
 /** Places flow into each other. Near a border this tells the two of them, and how far over it is, 0 to 1. */
 const FLOW = (border: number) => (border === HIMMELI ? 0 : border === CLOUD ? 2 : 6); // the dark comes at once, and the peak stays whole to its end
@@ -54,4 +55,4 @@ export function bpm(row: number) {
 }
 export const barSeconds = (row: number) => 120 / bpm(row);
 // The climax is there to be watched: no trees in the way, and in these bars the sky flares up, on a crash cymbal.
-export const FLARES = [BURST, BURST + 4, LIFTS, LIFTS + 4, FADES];
+export const FLARES = [BURST, BURST + 4, LIFTS, LIFTS + 4, HEAVEN, HEAVEN + 4, HEAVEN + 8, FADES];

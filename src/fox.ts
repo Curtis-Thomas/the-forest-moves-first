@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BURST, FADES, HOLD, LIFTS } from '../core/balance.ts';
+import { BURST, HOLD, LIFTS, RISES } from '../core/balance.ts';
 
 // Tulikettu, the fox that makes the northern lights: the one in the forest, and the one that is the sky.
 const TAU = Math.PI * 2;
@@ -242,8 +242,8 @@ function way(k: number, row: number): Spot | null {
     const t = (row - HOLD) / (LIFTS - HOLD), r = 11 - 8.5 * t * t;
     return arch(-0.6 + t * 5 + t * t * 9, r, 2.6 * (1 - t * 0.55) * ramp(0, 0.12, t), 7 - 3.5 * t, 14, -95, 1.25);
   }
-  if (k < 3 && row >= LIFTS && row < FADES) {
-    const bars = row - LIFTS, out = ramp(0, 0.9, bars), away = Math.max(0, (row - (FADES - 2)) / 2), r = [27, 34, 41][k];
+  if (k < 3 && row >= LIFTS && row < RISES) {
+    const bars = row - LIFTS, out = ramp(0, 0.9, bars), away = Math.max(0, (row - (RISES - 2)) / 2), r = [27, 34, 41][k];
     // at the end the arches open like a spiral, and they run out of the sky
     return arch((k === 1 ? Math.PI + 0.2 : k ? 2.4 : -0.2) + (k === 1 ? -1 : 1) * bars * [1.3, 1.15, 1.15][k], r * (0.72 + 0.28 * out) * (1 + 1.7 * away * away), [6, 6.8, 7.6][k] * (0.25 + 0.75 * out), [17, 19, 22][k]);
   }
@@ -284,7 +284,7 @@ export function makeSkyFoxes() {
   return {
     group,
     draw(row: number, seconds: number, dt: number, soft: boolean) {
-      group.visible = row >= BURST && row < FADES + 4;
+      group.visible = row >= BURST && row < RISES + 4;
       if (!group.visible) { if (before > -99) for (const a of all) { a.light.clear(); a.was = null; } before = -99; return; }
       if (row < before || row > before + 0.6) { // entered somewhere in the middle: draw what would be there by now
         for (const a of all) { a.light.clear(); a.was = null; }
@@ -293,7 +293,7 @@ export function makeSkyFoxes() {
       }
       before = row;
       step(row, dt);
-      const goal = (row >= FADES ? Math.max(0, 1 - (row - FADES) / 3.6) : row >= LIFTS ? 0.42 : row >= HOLD ? 0.4 : 0.7) * (soft ? 0.6 : 1);
+      const goal = (row >= RISES ? Math.max(0, 1 - (row - RISES) / 3.6) : row >= LIFTS ? 0.42 : row >= HOLD ? 0.4 : 0.7) * (soft ? 0.6 : 1);
       strength += (goal - strength) * Math.min(1, dt * (goal < strength ? 1.6 : 7));
       for (const a of all) {
         a.light.set({ wild: 1, strength, seconds: seconds + a.k * 9 });

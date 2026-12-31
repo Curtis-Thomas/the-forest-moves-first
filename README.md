@@ -5,7 +5,7 @@ A small browser game for [The Map Moves First](https://itch.io/jam/the-map-moves
 
 Supper needs mushrooms, and Aunt Aino has made you tea. The wood is just behind the house. But the forest moves first, and it closes the way. Play your kantele, and it opens.
 
-One run is the whole game: under four minutes, start to end, and nobody can fail. **Play it before you read on, it is best as a surprise.**
+One run is the whole game: about four minutes, start to end, and nobody can fail. **Play it before you read on, it is best as a surprise.**
 
 ## How it plays
 
@@ -34,6 +34,7 @@ The night scenes have glowing trees, a fox of light and northern lights. Near th
 - **The kantele** is the old Finnish string instrument, and the smallest ones have five strings. In the Kalevala, Vainamoinen plays it and all of nature comes to listen: the animals and the people of the forest, the fish, and the people of the water with Ahto, whose beard is sea grass. That is what happens here, scene by scene.
 - **The sun and the moon**: in the Kalevala, Louhi, the mistress of the North, hides them in a mountain, and the world goes dark until they are free again.
 - **The egg**: in the first poem of the Kalevala the world is made from broken eggs: earth and sky, sun and moon, stars and clouds.
+- **Linnunrata** (the path of the birds): the Finnish name for the Milky Way. In the old belief birds followed it to Lintukoto, their home at the edge of the world. They fly along it at the highest point of the climax.
 - **Metsanpeitto** (forest cover): in Finnish folklore the forest can hide people, who then walk in circles and no longer know familiar places. Turning your clothes inside out was one way to get free. That is what the jacket does.
 - **Tapio** is the spirit of the forest. The old forest is his.
 - **Revontulet**, the word for the northern lights, is often explained as "fox fires": a fox runs over the fells and its tail throws light into the sky.

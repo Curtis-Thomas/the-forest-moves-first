@@ -1,4 +1,4 @@
-import { BURST, HIMMELI, HOME, HOME_ROW, LAKE, LANES, barSeconds, placeAt } from '../core/balance.ts';
+import { BURST, HARD, HIMMELI, HOME, HOME_ROW, LAKE, LANES, barSeconds, placeAt, type Level } from '../core/balance.ts';
 import { makeChart } from '../core/chart.ts';
 import { LAST, bar as written, gifts, stringNote, type Note } from './score.ts';
 import { makeKantele } from './kantele.ts';
@@ -14,6 +14,8 @@ const PACK = ['pop.wav', 'whoosh.wav']; // may be missing: the licence does not 
 const TONES = notes as unknown as Record<string, [string, number][]>;
 const RING = 1.25; // seconds
 const QUIETER = 0.45, CLICK = 0.05, LEAD_IN = 0.5; // how the track is stored: a click, then the music, with room for the loudest bar
+const LOUD = 2.5, SOLO = 0.66; // the player is one voice of the orchestra, close by, not a soloist in front of it
+const SWELL = [0.9, 1.25, 1.35, 1.4, 1.45, 1.75, 1.2, 0.9]; // scene by scene: the player grows with the orchestra and never gets lost in it
 export type Bank = Map<string, AudioBuffer>;
 
 export async function loadBank(ctx: BaseAudioContext, all = false): Promise<Bank> {
@@ -46,9 +48,9 @@ async function stringBank(bank: Bank, rate: number) {
 
 export function makeMixer(ctx: BaseAudioContext, bank: Bank, raw = false) {
   const gain = (to: AudioNode, v = 1) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };
-  const limit = ctx.createDynamicsCompressor();
-  Object.assign(limit.threshold, { value: -6 }); limit.ratio.value = 10; limit.attack.value = 0.004; limit.release.value = 0.22;
-  if (!raw) { const safe = ctx.createGain(); safe.gain.value = 0.86; limit.connect(safe).connect(ctx.destination); } // the loudest bars never touch the ceiling
+  // The orchestra and the player each have their own limiter, so that a pluck never pushes the orchestra down.
+  const safe = gain(ctx.destination, 1), guard = (threshold: number) => { const l = ctx.createDynamicsCompressor(); l.threshold.value = threshold; l.knee.value = 6; l.ratio.value = 12; l.attack.value = 0.004; l.release.value = 0.22; const g = gain(safe, 10 ** (threshold * (1 - 1 / 12) * 0.6 / 20)); l.connect(g); return l; }; // the browser makes a limited sound louder again, and the gain takes that back
+  const limit = guard(-5), hands = guard(-12);
   let dice = 7;
   const chance = () => (dice = (dice * 16807) % 2147483647) / 2147483647; // the same hall every time
   // A wide, soft hall, as if the hills answered. First a few near walls, then the long tail, darker as it fades.
@@ -59,7 +61,7 @@ export function makeMixer(ctx: BaseAudioContext, bank: Bank, raw = false) {
     for (let i = 0; i < d.length; i++) { const t = i / d.length; soft += ((chance() * 2 - 1) - soft) * (0.6 - t * 0.48); d[i] = soft * (1 - t) ** 3.4 * Math.min(1, i / (ctx.sampleRate * 0.03)); }
     for (const [ms, v] of [[13, 0.5], [21, 0.4], [34, 0.32], [47, 0.24]]) d[Math.floor((ms + c * 3.7) * ctx.sampleRate / 1000)] += v;
   }
-  const music = gain(raw ? ctx.destination : limit), sounds = gain(limit), veil = ctx.createBiquadFilter(), room = ctx.createConvolver();
+  const music = gain(raw ? ctx.destination : limit), sounds = gain(hands), veil = ctx.createBiquadFilter(), room = ctx.createConvolver();
   veil.type = 'lowpass'; veil.frequency.value = 20000; veil.Q.value = 0.4;
   veil.connect(music);
   room.buffer = echo;
@@ -76,8 +78,9 @@ export function makeMixer(ctx: BaseAudioContext, bank: Bank, raw = false) {
     return g;
   };
   // The player's own instrument: five strings from left to right, close by, with only a trace of the hall.
-  const own = [-0.2, -0.1, 0, 0.1, 0.2].map(pan => { const p = ctx.createStereoPanner(); p.pan.value = pan; p.connect(sounds); p.connect(gain(room, 0.14)); return gain(p); });
+  const own = [-0.2, -0.1, 0, 0.1, 0.2].map(pan => { const p = ctx.createStereoPanner(); p.pan.value = pan; p.connect(sounds); p.connect(gain(room, 0.26)); return gain(p); });
   const ringing: (GainNode | null)[] = own.map(() => null);
+  let struck = -1;
   // The kantele is a wooden box, not only strings: a warm body, soft fingertips and no steel.
   const wood = new Map<AudioNode, AudioNode>();
   for (const to of [chair('kantele'), own[2]]) {
@@ -149,7 +152,7 @@ export function makeMixer(ctx: BaseAudioContext, bank: Bank, raw = false) {
     /** The orchestra, from the given second of the piece on. */
     orchestra(t: number, into: number) { hush(ctx.currentTime, 0.05); track = tape('music', t, into); },
     solo(notes: Note[], t: number, bar: number) { for (const n of notes) seated(n, t + n.at * bar, n.long * bar); },
-    volume(m: number, s: number) { music.gain.value = m * m * 1.5; sounds.gain.value = s * s * 1.1; },
+    volume(m: number, s: number) { music.gain.value = m * m * (raw ? 1.5 : LOUD); sounds.gain.value = s * s * SOLO; },
     bar(i: number, t: number, bar: number, times: number, all = false) {
       if (all) for (const n of written(i, times)) seated(n, t + n.at * bar, n.long * bar);
       else for (const n of gifts(i, times)) play(n, t + n.at * bar, n.long * bar);
@@ -163,10 +166,11 @@ export function makeMixer(ctx: BaseAudioContext, bank: Bank, raw = false) {
     pluck(bar: number, lane: number, how: 'perfect' | 'good' | 'stray' | 'soft' | 'sky', times = 1, t = ctx.currentTime) {
       const row = Math.max(0, Math.min(HOME_ROW - 1, bar)), midi = stringNote(row, lane);
       // A string that is plucked again stops ringing first, as on a real one. So fast runs stay clear.
-      const hand = gain(own[lane]);
+      const hand = gain(own[lane], SWELL[placeAt(row)] * (t - struck < 0.3 ? 0.62 : 1)); // fast runs and chords add up, so each note in them is softer
+      struck = t;
       ringing[lane]?.gain.setTargetAtTime(0, t, 0.03);
       ringing[lane] = hand;
-      if (how === 'sky') return start(`sky-${skyName(row)}`, t, 0.55, 1, own[2], 0, 'whole');
+      if (how === 'sky') return start(`sky-${skyName(row)}`, t, 0.55, 1, hand, 0, 'whole');
       if (how === 'stray') return start(`stray-${midi}`, t, 0.36, 1, hand, 0, 'whole');
       start(`string-${midi}`, t, how === 'perfect' ? 0.66 : how === 'soft' ? 0.26 : 0.58, 1, hand, 0, 'whole'); // soft: beside the music, but every string fits the harmony
       if (times > 1 && how !== 'soft') start(`deep-${midi}`, t, [0, 0, 0.18, 0.3, 0.42][times] ?? 0.42, 1, hand, 0, 'whole'); // the longer the streak, the bigger the instrument
@@ -219,7 +223,7 @@ export async function makeSound() {
 }
 
 /** For measuring how loud it is: some bars of the piece, faster than real time, without a speaker. */
-export async function record(from: number, bars: number, music: number, sounds: number, times = 4) {
+export async function record(from: number, bars: number, music: number, sounds: number, times = 4, level: Level = HARD) {
   let long = 0;
   for (let i = from; i < from + bars; i++) long += barSeconds(i);
   const ctx = new OfflineAudioContext(2, Math.ceil((long + 0.3) * 44100), 44100), bank = await loadBank(ctx, true);
@@ -227,11 +231,11 @@ export async function record(from: number, bars: number, music: number, sounds: 
   const mix = makeMixer(ctx, bank);
   mix.volume(music, sounds);
   let t = 0.1;
-  const chart = makeChart();
+  const chart = makeChart(level);
   for (let i = from; i < from + bars; i++) {
     const bar = barSeconds(i);
     mix.bar(i, t, bar, times, true);
-    for (const n of chart) if (n.bar === i) for (const l of n.lanes) mix.pluck(i, l, n.lanes.length > 2 && placeAt(i) === HIMMELI ? 'sky' : 'perfect', times, t + (n.t - i) * bar);
+    for (const n of chart) if (n.bar === i) for (const l of n.lanes) mix.pluck(i, l, n.grand && placeAt(i) === HIMMELI ? 'sky' : 'perfect', times, t + (n.t - i) * bar);
     t += bar;
   }
   const all = await ctx.startRendering();

@@ -1,4 +1,4 @@
-import { BURST, CLAP, CLOUD, FADES, FLARES, FOX, HOLD, HOME, HOME_ROW, LAKE, LIFTS, PLACES, SKY, SPRUCE, STARTS, TAPIO, WAKES, placeAt } from '../core/balance.ts';
+import { BURST, CLAP, CLOUD, FADES, FLARES, FOX, HEAVEN, HOLD, HOME, HOME_ROW, LAKE, LIFTS, PLACES, RISES, SKY, SPRUCE, STARTS, TAPIO, WAKES, placeAt } from '../core/balance.ts';
 
 // The piece as it stands on paper: which instrument plays what in which bar. No sound here.
 // It is built the way an orchestra builds: strings first, then woodwinds, then brass, then percussion,
@@ -10,11 +10,12 @@ type Chord = { bass: number; notes: number[] };
 const D: Chord = { bass: 38, notes: [62, 66, 69] }, A: Chord = { bass: 45, notes: [61, 64, 69] }, Bm: Chord = { bass: 47, notes: [62, 66, 71] }, G: Chord = { bass: 43, notes: [62, 67, 71] }, Em: Chord = { bass: 40, notes: [64, 67, 71] };
 // One slow circle through every place. In the spruces and in Tapio's forest it leans to the dark side.
 const BRIGHT = [D, A, Bm, G], CHORDS = [BRIGHT, [Bm, G, D, A], BRIGHT, [Bm, G, Em, A], BRIGHT, BRIGHT, [G, D, G, A], BRIGHT];
-const key = (row: number) => (row >= LIFTS && row < STARTS[HOME] ? 2 : 0); // up a whole tone at the climax, and back down at home
+const key = (row: number) => (row < LIFTS || row >= STARTS[HOME] ? 0 : row < HEAVEN ? 2 : 4); // up a whole tone at the peak, once more for heaven, and back down at home
+const climbs = (i: number) => (i >= HOLD && i < LIFTS) || (i >= RISES && i < HEAVEN), climbed = (i: number) => i - (i >= RISES ? RISES : HOLD);
 const CLIMBING = [G, A, Bm, A]; // the way up to the peak
 export function chordAt(i: number): Chord {
   if (i === SKY) return A;
-  if (i >= HOLD && i < LIFTS) return CLIMBING[i - HOLD];
+  if (climbs(i)) return CLIMBING[climbed(i)];
   if (i >= BURST && i < STARTS[CLOUD]) return BRIGHT[(i - BURST) % 4];
   const p = placeAt(i);
   return CHORDS[p][(((i - STARTS[p]) % 4) + 4) % 4];
@@ -32,6 +33,7 @@ const SPRUCES = [[66, 71], [71, 67], [69, 66], [64], [62, 66], [67, 71], [74, 69
 const WATER = [[81], [76, 81], [78, 74], [79, 83], [86], [85, 81], [83, 78], [79, 83]];
 const OLD = [[66, 71], [74], [71, 67], [69], [66, 71], [79, 74], [76, 71], [73, 76]];
 const PEAK = [[81, 86], [85, 81], [83, 86], [86, 83], [90], [88, 85], [86, 90], [91, 86]]; // the great tune, broken open: it climbs to the last bar
+const HEAVENLY = [[86, 90], [88, 85], [86, 90], [91, 86], [93], [93, 88], [90, 86], [86, 91]]; // and higher still, in long lines, like light
 const CLIMB = [[79, 83], [81, 85], [83, 86], [85, 88]]; // the steps up to the peak
 const SOAR = [[66, 74], [73, 76], [74, 71], [71, 74], [69, 78], [76, 73], [74, 78], [74, 79]]; // the French horns rise through the middle of the climax with a song of their own
 const DRUM = /^(boom|clap)/;
@@ -47,8 +49,7 @@ type Bar = {
 // from, full, until, gone: the bars in which a layer comes in, is all there, starts to leave and has left.
 type Span = [number, number, number, number];
 const at = (place: number, bar: number) => STARTS[place] + bar;
-const climbs = (i: number) => i >= HOLD && i < LIFTS;
-const WAKE = WAKES, END = STARTS[CLOUD], DOOR = STARTS[HOME], big = (i: number) => i >= LIFTS && i < FADES;
+const WAKE = WAKES, END = STARTS[CLOUD], DOOR = STARTS[HOME], holy = (i: number) => i >= HEAVEN && i < FADES, big = (i: number) => (i >= LIFTS && i < RISES) || holy(i);
 /** rests: what is silent in the black bar, or there and in the climb as well, so that it can come back at the peak. */
 export const LAYERS: { name: string; rests?: 'dark' | 'climb'; spans: Span[]; play: (b: Bar) => void }[] = [
   { name: 'harp and kantele, from home', spans: [[-4, -4, at(SPRUCE, -2), at(SPRUCE, 6)], [at(HOME, -4), DOOR, HOME_ROW, HOME_ROW]], play: b => { b.sweep('harp', 2, -12, 0.17); b.add('harp', b.chord.bass + b.up, 0, 0, 0.2); b.add('kantele', b.ladder[b.k % 3] + b.up, 0.5, 0, 0.08); } },
@@ -75,7 +76,7 @@ export const LAYERS: { name: string; rests?: 'dark' | 'climb'; spans: Span[]; pl
   { name: 'violins', spans: [[at(LAKE, -4), at(LAKE, 8), at(TAPIO, -4), at(TAPIO, 2)], [WAKE - 2, WAKE + 6, at(CLOUD, 8), at(HOME, 1)]], play: b => b.chordOn('violin', b.i >= END || climbs(b.i) ? 12 : 0, 0.15) },
   { name: 'flute over the water', spans: [[at(LAKE, 2), at(LAKE, 8), at(TAPIO, -4), at(TAPIO, 2)]], play: b => b.tune('flute', WATER, 0, 0.21) },
   { name: 'horn, humming the great tune', spans: [[at(LAKE, 14), at(LAKE, 22), at(TAPIO, -3), at(TAPIO, 1)]], play: b => b.tune('horn', THEME, -24, 0.24) },
-  { name: 'trembling violins', spans: [[at(TAPIO, -3), at(TAPIO, 3), WAKE, WAKE + 6], [SKY - 8, SKY - 1, BURST, BURST], [HOLD, HOLD + 2, LIFTS, LIFTS]], play: b => b.chordOn('trem', b.i > WAKE + 8 ? 12 : 0, b.i > WAKE + 8 ? 0.2 : 0.11, b.chord.notes.slice(0, 2)) },
+  { name: 'trembling violins', spans: [[at(TAPIO, -3), at(TAPIO, 3), WAKE, WAKE + 6], [SKY - 8, SKY - 1, BURST, BURST], [HOLD, HOLD + 2, LIFTS, LIFTS], [RISES, RISES + 2, HEAVEN, HEAVEN]], play: b => b.chordOn('trem', b.i > WAKE + 8 ? 12 : 0, b.i > WAKE + 8 ? 0.2 : 0.11, b.chord.notes.slice(0, 2)) },
   { name: 'drops in the dark', spans: [[at(TAPIO, 0), at(TAPIO, 2), WAKE, WAKE + 3]], play: b => { b.add('chime', [86, 83, 88, 85][b.k % 4], 0.375, 0, 0.06); if (b.k % 2) b.add('glock', [90, 85][(b.k >> 1) % 2], 0.875, 0, 0.05); } },
   { name: 'old song', spans: [[WAKE, WAKE + 3, at(FOX, -3), at(FOX, 1)]], play: b => { b.tune('horn', OLD, -12, 0.24); b.tune('clarinet', OLD, 0, 0.17); b.tune('violin', OLD, 0, 0.17); } },
   { name: 'violins, short', spans: [[at(TAPIO, 24), at(FOX, 6), FADES, END]], play: b => SWEEP.forEach((n, j) => b.add('spicv', b.ladder[n] + b.up, j / 8, 0, j % 4 ? 0.1 : 0.16)) },
@@ -85,15 +86,15 @@ export const LAYERS: { name: string; rests?: 'dark' | 'climb'; spans: Span[]; pl
   { name: 'low brass', rests: 'dark', spans: [[at(FOX, 4), at(FOX, 18), FADES, at(CLOUD, 1)]], play: b => { b.add('tuba', b.chord.bass + b.up, 0, 0.8, 0.2); b.chordOn('trombone', -12, 0.14); } },
   // Kept back for this moment
   { name: 'choir', spans: [[BURST, BURST, FADES, at(CLOUD, 9)]], play: b => {
-    const voice = b.i >= END ? 'choir-oo' : 'choir-ah', v = b.i >= END ? 0.13 : climbs(b.i) ? 0.1 + 0.02 * (b.i - HOLD) : big(b.i) ? 0.2 : 0.16;
+    const voice = b.i >= END ? 'choir-oo' : 'choir-ah', v = b.i >= END ? 0.13 : climbs(b.i) ? 0.1 + 0.02 * climbed(b.i) : holy(b.i) ? 0.24 : big(b.i) ? 0.2 : 0.16;
     b.chordOn(voice, 0, v);
     if (b.i < END) b.chordOn(voice, -12, v * 0.8, b.chord.notes.slice(0, 2));
-    if (big(b.i) || climbs(b.i)) b.tune(voice, b.tuneNow, -12, big(b.i) ? 0.2 : 0.13);
+    if (big(b.i) || climbs(b.i)) b.tune(voice, b.tuneNow, -12, holy(b.i) ? 0.27 : big(b.i) ? 0.2 : 0.13);
   } },
-  { name: 'trumpets', rests: 'climb', spans: [[BURST, BURST, FADES, END]], play: b => { b.tune('trumpet', b.tuneNow, big(b.i) ? -12 : 0, big(b.i) ? 0.24 : 0.17); if (big(b.i)) { b.tune('trumpet', b.tuneNow, 0, 0.08); b.tune('horn', b.tuneNow, -24, 0.24); } } },
-  { name: 'French horns, soaring', rests: 'dark', spans: [[BURST, BURST, FADES, at(CLOUD, 1)]], play: b => climbs(b.i) ? b.tune('soar', CLIMB, -12, 0.15 + 0.03 * (b.i - HOLD)) : b.tune('soar', SOAR, 0, big(b.i) ? 0.3 : 0.26) },
+  { name: 'trumpets', rests: 'climb', spans: [[BURST, BURST, FADES, END]], play: b => { b.tune('trumpet', b.tuneNow, big(b.i) ? -12 : 0, big(b.i) ? 0.24 : 0.17); if (big(b.i)) { if (!holy(b.i)) b.tune('trumpet', b.tuneNow, 0, 0.08); b.tune('horn', b.tuneNow, -24, 0.24); } } },
+  { name: 'French horns, soaring', rests: 'dark', spans: [[BURST, BURST, FADES, at(CLOUD, 1)]], play: b => climbs(b.i) ? b.tune('soar', CLIMB, -12, 0.15 + 0.03 * climbed(b.i)) : b.tune('soar', SOAR, 0, holy(b.i) ? 0.36 : big(b.i) ? 0.3 : 0.26) },
   // High and soft, far above everything: voices and violins like light
-  { name: 'heaven', rests: 'climb', spans: [[BURST, BURST, FADES, at(CLOUD, 6)]], play: b => b.chordOn('heaven', 12, big(b.i) ? 0.26 : 0.2) },
+  { name: 'heaven', rests: 'climb', spans: [[BURST, BURST, FADES, at(CLOUD, 6)]], play: b => { b.chordOn('heaven', 12, holy(b.i) ? 0.34 : big(b.i) ? 0.26 : 0.2); if (holy(b.i)) b.tune('heaven', HEAVENLY, -12, 0.3); } },
   { name: 'bells', rests: 'climb', spans: [[BURST, BURST, END, END + 2]], play: b => { if (b.k % 2 === 0 || big(b.i)) b.add('bells', b.chord.notes[0] + b.up, 0, 0, 0.2); if (big(b.i)) b.add('bells', b.chord.notes[2] + b.up, 0.5, 0, 0.13); } },
   { name: 'glockenspiel', rests: 'climb', spans: [[BURST, BURST + 4, END, END + 4]], play: b => b.sweep('glock', big(b.i) ? 1 : 2, 24, 0.045) },
   { name: 'chimes on the cloud', spans: [[END - 2, END + 2, at(CLOUD, 10), at(HOME, 1)]], play: b => { b.add('chime', b.ladder[[4, 2, 3, 1][b.k % 4]] + 12 + b.up, 0.25, 0, 0.17); b.add('chime', b.ladder[[2, 4, 1, 3][b.k % 4]] + 12 + b.up, 0.625, 0, 0.1); } },
@@ -114,7 +115,7 @@ export const LAYERS: { name: string; rests?: 'dark' | 'climb'; spans: Span[]; pl
   } },
   // The black bar, and the climb to the peak
   { name: 'low voices before the dark', spans: [[SKY - 6, SKY - 1, BURST, BURST]], play: b => { b.chordOn('choir-oo', -12, 0.13); b.chordOn('choir-oo', 0, 0.09, b.chord.notes.slice(0, 2)); } },
-  { name: 'rising runs', spans: [[SKY - 4, SKY - 1, BURST, BURST], [HOLD, HOLD + 2, LIFTS, LIFTS]], play: b => { const up = b.i === LIFTS - 1 || b.i === SKY; SWEEP.forEach((_, j) => { const n = b.ladder[j % 5] + (j > 4 ? 12 : 0) + (up ? 12 : 0) + b.up; b.add('spicv', n, j / 8, 0, 0.12 + j * 0.012); b.add('harp', n, j / 8 + 0.0625, 0, 0.12 + j * 0.01); }); for (let j = 0; j < (up ? 8 : 4); j++) b.add('bdrum', 0, j / (up ? 8 : 4), 0, 0.12 + j * 0.02); } },
+  { name: 'rising runs', spans: [[SKY - 4, SKY - 1, BURST, BURST], [HOLD, HOLD + 2, LIFTS, LIFTS], [RISES, RISES + 2, HEAVEN, HEAVEN]], play: b => { const up = b.i === LIFTS - 1 || b.i === HEAVEN - 1 || b.i === SKY; SWEEP.forEach((_, j) => { const n = b.ladder[j % 5] + (j > 4 ? 12 : 0) + (up ? 12 : 0) + b.up; b.add('spicv', n, j / 8, 0, 0.12 + j * 0.012); b.add('harp', n, j / 8 + 0.0625, 0, 0.12 + j * 0.01); }); for (let j = 0; j < (up ? 8 : 4); j++) b.add('bdrum', 0, j / (up ? 8 : 4), 0, 0.12 + j * 0.02); } },
 ];
 /** The black bar on top of the pulse: everything rolls, grows and runs straight into the burst. */
 function dark(): Note[] {
@@ -139,12 +140,16 @@ const MOMENTS: [number, string, number, number, number, number, boolean?][] = [ 
   [BURST, 'gong', 0, 0, 0, 0.45], [BURST, 'bdrumf', 0, 0, 0, 0.9], [BURST, 'shimmer', 0, 0, 0, 0.4],
   [SKY - 4, 'timproll', 45, 0, 3.97, 0.45, true], [SKY - 2, 'swell', 0, 0, 1.97, 0.45, true],
   [HOLD + 2, 'timproll', 45, 0, 1.97, 0.5, true], [HOLD + 2, 'swell', 0, 0, 1.97, 0.55, true],
+  [RISES + 1, 'timproll', 47, 0, 2.97, 0.55, true], [RISES + 2, 'swell', 0, 0, 1.97, 0.65, true], [HEAVEN, 'gong', 0, 0, 0, 0.55], [HEAVEN, 'bdrumf', 0, 0, 0, 1], [HEAVEN, 'shimmer', 0, 0, 0, 0.45], [HEAVEN + 4, 'bdrumf', 0, 0, 0, 0.65], [HEAVEN + 8, 'bdrumf', 0, 0, 0, 0.8], [HEAVEN + 8, 'gong', 0, 0, 0, 0.4],
   [LIFTS, 'gong', 0, 0, 0, 0.5], [LIFTS, 'bdrumf', 0, 0, 0, 0.9], [LIFTS + 4, 'bdrumf', 0, 0, 0, 0.6], [FADES, 'gong', 0, 0, 0, 0.4], [FADES, 'bdrumf', 0, 0, 0, 0.5],
-  ...FLARES.map((i): [number, string, number, number, number, number] => [i, 'crash', 0, 0, 0, i === LIFTS ? 0.7 : i === BURST ? 0.65 : 0.42]),
+  ...FLARES.map((i): [number, string, number, number, number, number] => [i, 'crash', 0, 0, 0, i === HEAVEN ? 0.75 : i === LIFTS ? 0.7 : i === BURST ? 0.65 : 0.42]),
 ];
 /** Every scene is a small journey: it begins a little held back and has its height near its end. From the fox on it only grows. */
 function shape(i: number) {
-  if (i >= LIFTS) return i < FADES ? 1.24 : 1;
+  if (i >= FADES) return 1;
+  if (i >= HEAVEN) return i < HEAVEN + 8 ? 1.34 : 1.38;
+  if (i >= RISES) return 1.04 + (i - RISES) * 0.045; // it starts softer than the peak before it, so that it has somewhere to go
+  if (i >= LIFTS) return 1.24;
   if (i >= HOLD) return 1.1 + (i - HOLD) * 0.02;
   if (i >= SKY) return i >= BURST ? 1.16 : 1;
   if (i >= STARTS[FOX]) return 0.98 + 0.12 * ((i - STARTS[FOX]) / (SKY - STARTS[FOX])) ** 1.3;
@@ -155,8 +160,8 @@ function shape(i: number) {
 /** All notes of one bar. The longer the player's streak, the more the orchestra gives. */
 export function bar(i: number, times = 1): Note[] {
   if (i >= HOME_ROW) return [];
-  const out: Note[] = [], place = placeAt(i), k = i - STARTS[place], up = key(i), chord = chordAt(i), m = i >= BURST && i < END ? (i - (i >= LIFTS ? LIFTS : BURST)) % 8 : ((k % 8) + 8) % 8;
-  const ladder = [...chord.notes, chord.notes[0] + 12, chord.notes[1] + 12], climb = climbs(i), tuneNow = big(i) ? PEAK : climb ? CLIMB : THEME, grand = shape(i), breath = 0.88 + 0.12 * Math.sin((m / 8) * Math.PI); // every phrase swells and rests
+  const out: Note[] = [], place = placeAt(i), k = i - STARTS[place], up = key(i), chord = chordAt(i), m = i >= BURST && i < END ? i >= HEAVEN + 8 ? (i - HEAVEN) % 4 + 4 : (i - (i >= HEAVEN ? HEAVEN : i >= LIFTS ? LIFTS : BURST)) % 8 : ((k % 8) + 8) % 8;
+  const ladder = [...chord.notes, chord.notes[0] + 12, chord.notes[1] + 12], climb = climbs(i), tuneNow = holy(i) ? HEAVENLY : big(i) ? PEAK : climb ? CLIMB : THEME, grand = shape(i), breath = 0.88 + 0.12 * Math.sin((m / 8) * Math.PI); // every phrase swells and rests
   for (const layer of LAYERS) {
     const v = level(layer.spans, i);
     if (v <= 0.02 || (layer.rests && (i === SKY || (climb && layer.rests === 'climb')))) continue;

@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { EASY, BURST, CLOUD, COMES, FADES, FLARES, FOX as FOX_PLACE, HEDGE, PHRASE, HIMMELI, HOLD, HOME, HOME_ROW, LAKE, LANES, LIFTS, SKY, SPRUCE, STARTS, TAPIO, WAKES, blend, bpm, placeAt } from '../core/balance.ts';
+import { EASY, BURST, CLOUD, COMES, FADES, FLARES, FOX as FOX_PLACE, HEDGE, PHRASE, HEAVEN, HIMMELI, HOLD, HOME, HOME_ROW, LAKE, LANES, LIFTS, RISES, SKY, SPRUCE, STARTS, TAPIO, WAKES, blend, bpm, placeAt } from '../core/balance.ts';
 import type { Note } from '../core/chart.ts';
 import { isFree, openness, times, type Pluck, type Run } from '../core/run.ts';
 import { BIRD, FLAME, GRASS, HEATHER, HIMMELI_SHAPE, ISLANDS, MUSHROOMS, REEDS, SKERRY, TREES } from './shapes.ts';
@@ -363,7 +363,8 @@ export function makeView(canvas: HTMLCanvasElement) {
         flare = 0;
         if (bar === BURST) kick = 1;
         if (bar === LIFTS) kick = 0.7;
-        bloomAt(0, 12, -36, soft ? 70 : bar === BURST ? 260 : bar === LIFTS ? 200 : 110, bar === LIFTS ? 27 : 20, -1);
+        if (bar === HEAVEN) kick = 1;
+        bloomAt(0, 12, -36, soft ? 70 : bar === BURST || bar === HEAVEN ? 260 : bar === LIFTS ? 200 : 110, bar === LIFTS || bar === HEAVEN ? 27 : 20, -1);
       }
       // Every mushroom of the open sky flies up like a spark and blooms there.
       comets = comets.filter(c => {
@@ -429,7 +430,7 @@ export function makeView(canvas: HTMLCanvasElement) {
       her = ease(her, run.at < run.start || run.over ? MID : MID + (run.lane - MID) * 0.7, dt, place === HIMMELI ? 2.2 : 4);
       lean = ease(lean, dt > 0 ? Math.max(-1, Math.min(1, (before - her) / dt * 0.2)) : 0, dt, 9);
       const x = (her - MID) * WIDE, step = moving ? Math.sin(run.at * Math.PI * 4) * (1 - lift * 0.8) : 0;
-      lift = ease(lift, place === CLOUD ? 1 : 0, dt, 1.6);
+      lift = ease(lift, place === CLOUD || (place === HIMMELI && run.at >= HEAVEN) ? 1 : 0, dt, 1.6);
 
       player.position.set(x, Math.abs(step) * 0.09 + lift * (0.55 + Math.sin(seconds * 1.1) * 0.08), HER);
       
@@ -453,15 +454,15 @@ export function makeView(canvas: HTMLCanvasElement) {
       sky.uStars.value = ease(sky.uStars.value, both(l => l.stars), dt, 0.6 * quick);
       sky.uAurora.value = ease(sky.uAurora.value, both(l => l.aurora) * (soft ? 0.65 : 1), dt, 0.6 * quick);
       sky.uOpen.value = ease(sky.uOpen.value, place === HIMMELI && run.at < FADES + 1 ? 1 : 0, dt, 0.9 * quick);
-      const rise = Math.max(0, Math.min(1, (run.at - HOLD - 1.5) / 2.5));
-      power = ease(power, place !== HIMMELI ? 0 : run.at < HOLD ? 1 : run.at < LIFTS ? 0.35 + rise * rise * 0.5 : run.at < FADES ? 1.4 : 0.6, dt, run.at >= LIFTS && run.at < LIFTS + 1 ? 9 : 2.2 * quick);
+      const rise = Math.max(0, Math.min(1, (run.at - (run.at >= RISES ? RISES : HOLD) - 1.5) / 2.5));
+      power = ease(power, place !== HIMMELI ? 0 : run.at < HOLD ? 1 : run.at < LIFTS ? 0.35 + rise * rise * 0.5 : run.at < RISES ? 1.4 : run.at < HEAVEN ? 0.5 + rise * rise * 0.6 : run.at < FADES ? 1.5 : 0.6, dt, (run.at >= LIFTS && run.at < LIFTS + 1) || (run.at >= HEAVEN && run.at < HEAVEN + 1) ? 9 : 2.2 * quick);
       sky.uPower.value = power * (soft ? 0.7 : 1);
       sky.uBurst.value = burstAge;
       flowing.value += dt * power;
       lake.uShock.value = burstAge < 5 ? burstAge : 99;
       sky.uFlare.value = flare;
       tallness = ease(tallness, both(l => l.tall), dt, 0.5 * quick);
-      gaze = ease(gaze, place === HIMMELI && run.at >= BURST ? (run.at < HOLD ? 5 : run.at < LIFTS ? 3.4 : run.at < FADES ? 5.4 : 3) : both(l => l.up), dt, (place === HIMMELI ? 1 : 0.5) * quick);
+      gaze = ease(gaze, place === HIMMELI && run.at >= BURST ? (run.at < HOLD ? 5 : run.at < LIFTS ? 3.4 : run.at < RISES ? 5.4 : run.at < HEAVEN ? 4.4 : run.at < FADES ? 6.4 : 3) : both(l => l.up), dt, (place === HIMMELI ? 1 : 0.5) * quick);
       sky.uTime.value = lake.uTime.value = seconds;
       sky.uBeat.value = boom;
       lake.uAt.value = run.at;

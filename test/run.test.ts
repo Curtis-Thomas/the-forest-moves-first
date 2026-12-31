@@ -90,10 +90,10 @@ test('the tempo grows to the peak without a rest', () => {
   for (let i = 1; i <= LIFTS; i++) assert.ok(bpm(i) >= bpm(i - 1) && bpm(i) - bpm(i - 1) < 1.1);
   assert.ok(bpm(STARTS[6] + 5) < 75 && bpm(HOME_ROW) === 80 && bpm(-1) === 92);
 });
-test('one run takes under four minutes', () => {
+test('one run takes about four minutes', () => {
   let s = 0;
   for (let i = 0; i < HOME_ROW; i++) s += barSeconds(i);
-  assert.ok(s > 205 && s < 235, String(s));
+  assert.ok(s > 220 && s < 245, String(s));
 });
 test('a run can start at any place', () => {
   for (let p = 0; p < PLACES.length; p++) { const r = newRun(p); assert.equal(advance(r, STARTS[p] + 0.01)[0].kind, 'place'); assert.equal(placeAt(r.at), p); }
