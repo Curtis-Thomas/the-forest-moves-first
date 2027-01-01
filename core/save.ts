@@ -2,10 +2,10 @@ import { EASY, HARD, IMPOSSIBLE, type Level } from './balance.ts';
 
 // What is remembered between runs: the best five, and the settings. Only on this device.
 export type Score = { mushrooms: number; share: number; streak: number; level: Level };
-export type Save = { best: Score[]; runs: number; soft: boolean; level: Level; hard: boolean; music: number; sounds: number };
+export type Save = { best: Score[]; runs: number; soft: boolean; lag: number; level: Level; hard: boolean; music: number; sounds: number };
 /** Impossible opens when somebody has come home on Hard. */
 export const isOpen = (s: Save, level: Level) => level < IMPOSSIBLE || s.hard;
-export const newSave = (): Save => ({ best: [], runs: 0, soft: false, level: EASY, hard: false, music: 0.7, sounds: 0.8 });
+export const newSave = (): Save => ({ best: [], runs: 0, soft: false, lag: 0, level: EASY, hard: false, music: 0.7, sounds: 0.8 });
 /** Reads what was stored. Anything broken or missing falls back to a fresh start for that part. */
 export function readSave(text: string | null): Save {
   const level = (v: unknown) => v === 0 || v === 1 || v === 2 || v === 3 ? v : null;
@@ -15,6 +15,7 @@ export function readSave(text: string | null): Save {
     s.runs = Math.floor(number(old.runs) ?? 0);
     for (const k of ['music', 'sounds'] as const) s[k] = number(old[k], 1) ?? s[k];
     s.soft = old.soft === true;
+    if (typeof old.lag === 'number' && Math.abs(old.lag) <= 0.3) s.lag = old.lag; // seconds that this player hears or presses later
     s.hard = old.hard === true;
     s.level = level(old.level) ?? EASY;
     if (!isOpen(s, s.level)) s.level = HARD;

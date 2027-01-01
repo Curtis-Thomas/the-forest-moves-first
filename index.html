@@ -15,13 +15,15 @@
 <div id="wet"></div>
 <div id="hud" hidden>
   <div class="tar" id="basket"><b id="caps">0</b> <span>mushrooms</span> <b id="times"></b></div>
+  <button id="rest" aria-label="Pause" hidden></button>
   <div class="tar" id="meter" aria-hidden="true"><div id="marks"><i>★</i><i>★</i><i>★</i><i>★</i><i>★</i></div><div id="bar"><b id="fill"></b></div></div>
 </div>
 <div id="say"><div class="tar"><b role="status"></b><span role="status"></span><div id="load" hidden>Loading the music<div><i id="loaded"></i></div></div></div></div>
+<div id="mark" aria-hidden="true"><b></b><i></i><span></span></div>
 <div id="float"></div>
 <div id="veil"></div>
 <div id="tale" hidden><button id="skip">Skip<kbd>Esc</kbd></button><p id="line" role="status"><b></b><span></span></p></div>
-<section id="card"><div class="enamel" id="page"></div></section>
-<script type="module" src="/src/main.ts"></script>
+<section id="card" class="title"><div class="enamel" id="page"><header><h1>The Forest <span>Moves First</span></h1><p>Supper needs mushrooms.<br>The forest has other plans.</p></header></div></section>
+<script type="module">requestAnimationFrame(() => setTimeout(() => import('/src/main.ts'), 20)); // the name is there at once, and then everything is built</script>
 </body>
 </html>

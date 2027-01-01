@@ -63,7 +63,7 @@ export async function makeKantele(bank: Map<string, AudioBuffer>, rate: number, 
   };
   const body: Filter[] = [['peaking', 210, 0.7, 2], ['peaking', 3400, 0.8, -2]], finger: Part[] = [{ from: 'skin', v: 0.3, end: 0.03 }, { from: { knock: 175 }, v: 0.25, end: 0.09 }];
   await Promise.all([
-    ...midis.flatMap(m => { const high = (m - 64) * 0.1; return [ // high strings a little softer
+    ...midis.flatMap(m => { const high = (m - 64) * 0.1 + Math.max(0, m - 85) * 0.35; return [ // high strings a little softer
       make(`string-${m}`, 2.4, -15.5 - high, [...finger, { from: 'harp', midi: m, v: 0.6, end: 2.6 }, { from: 'harp', midi: m - 12, v: 0.8, end: 2.6 }, { from: 'string', midi: m - 12, v: 0.5, end: 2.6 }, { from: 'harp', midi: m - 24, v: 0.2, end: 2 }], body),
       make(`deep-${m}`, 1.8, -17 - high, [{ from: { knock: 98 }, v: 0.35, end: 0.16 }, { from: 'harp', midi: m - 12, at: 0.004, v: 0.6, end: 1.6 }, { from: 'string', midi: m - 12, v: 0.5, end: 1.6 }, { from: 'harp', midi: m - 24, v: 0.6, end: 1.3 }], [['peaking', 190, 0.7, 2], ['lowpass', 2600, 0.5, 0]]),
       make(`stray-${m}`, 0.32, -21 - high, [...finger, { from: 'harp', midi: m, v: 0.5, end: 0.2 }, { from: 'harp', midi: m - 12, v: 0.4, end: 0.2 }], [['lowpass', 1100, 0.5, 0]]),

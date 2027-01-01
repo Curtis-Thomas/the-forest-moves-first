@@ -9,22 +9,26 @@ One run is the whole game: about four minutes, start to end, and on Easy and Nor
 
 ## How it plays
 
-**The forest moves, and you play the way open.** Every fourth bar the trees glide in and close your path (on the lake it is the reeds). The five lanes are the five strings of a small kantele. Every note you play in time opens the gate a little more. Miss them, and the wall stays shut until the last moment.
+**The forest moves, and you play the way open.** Every fourth bar the trees glide in and close your path (on the lake the boards of the path drift apart). The lanes are the strings of a small kantele, and the better you play, the more strings it has: three, five, seven and nine. Every note you play in time opens the gate a little more. Come through an open gate, and the mushrooms behind it are yours. Miss your notes, and the wall stays shut until the last moment, with nothing behind it for you. When the forest moves it also takes some of the mushrooms along, from one string to the next.
 
 - **Theme:** the way home is rearranged again and again while you are on it. You see each gate long before you reach it, and what you play decides how far it opens.
 - Eight scenes, built like an opera, from one string at a time to three at once. On Hard the climax is meant to be very hard, and nobody has to manage it all.
+- **Perfect, Good, Bad or Miss:** as in other rhythm games, every string is judged by how close to its moment you play it, and you see whether you were early or late. On Hard that is within 45, 90 and 135 milliseconds, the same as the usual judgement in StepMania. A Bad one still opens the way, but the streak does not grow.
 - A long streak makes every mushroom count more, and more of the orchestra plays. One miss is always forgiven. The music never stops or fades because of a miss.
 - Every string you miss costs the trust of the forest, and the trees come in from both sides. Play well and they move back. Once in every run the jacket can save you.
 - On Easy and Normal the forest always leaves you a way: every run comes home, with one to five stars. On Hard and Impossible the trees can meet, and then the way is closed and the run is over.
 - The notes and the music are the same in every run, so you can learn them like a piece of music.
-- Four levels. **Easy:** three strings (F, Space, J), one at a time. **Normal:** five strings, sometimes two at once. **Hard:** every note, up to three strings, and very fast at the end. **Impossible** opens when you have come home on Hard: it begins as full as the end of Hard, and gets harder from there. The five best baskets are remembered on this device.
+- Four levels. **Easy:** three strings (F, Space, J), one at a time. **Normal:** five strings, sometimes two at once. **Hard:** seven strings, up to three at once, and very fast at the end. **Impossible:** nine strings. It opens when you have come home on Hard: it begins as full as the end of Hard, and gets harder from there. The five best baskets are remembered on this device.
 
 | Key | Does |
 |---|---|
-| D, F, Space, J, K (or 1 to 5) | The five strings, from left to right |
+| F, Space, J | The three strings of Easy |
+| D, F, Space, J, K | The five strings of Normal |
+| S, D, F, Space, J, K, L | The seven strings of Hard |
+| A, S, D, F, Space, J, K, L and the key right of L | The nine strings of Impossible |
 | Esc or P | Pause |
 
-On a phone: tap the five strings, with several fingers if you like. It runs in the browser, nothing has to be installed.
+On a phone: tap the strings, with several fingers if you like. It runs in the browser, nothing has to be installed.
 
 The orchestra is one finished track, made from about 170 recordings of real instruments, plus a small choir and a deep bass that were made for this game with `scripts/voices.mjs`. Your strings and the extra instruments for a long streak are played live on top. The piece is written down in `src/score.ts`, your part in `core/chart.ts`. After a change in the music the track has to be made again, see `scripts/bake.md`.
 
@@ -32,7 +36,7 @@ The night scenes have glowing trees, a fox of light and northern lights. Near th
 
 ## What is Finnish about it
 
-- **The kantele** is the old Finnish string instrument, and the smallest ones have five strings. In the Kalevala, Vainamoinen plays it and all of nature comes to listen. That is what happens here, scene by scene.
+- **The kantele** is the old Finnish string instrument, the smallest ones have five strings, and bigger ones have many more. In the Kalevala, Vainamoinen plays it and all of nature comes to listen. That is what happens here, scene by scene.
 - **The sun and the moon**: in the Kalevala, Louhi, the mistress of the North, hides them in a mountain, and the world goes dark until they are free again.
 - **The egg**: in the first poem of the Kalevala the world is made from broken eggs: earth and sky, sun and moon, stars and clouds.
 - **Linnunrata** (the path of the birds): the Finnish name for the Milky Way. In the old belief birds followed it to Lintukoto, their home at the edge of the world. They fly along it at the highest point of the climax.
@@ -47,7 +51,7 @@ The night scenes have glowing trees, a fox of light and northern lights. Near th
 - **Aarnivalkea**: the pale flames in Tapio's forest, said to burn over hidden treasure.
 - September is mushroom time, the birches turn gold, cranes fly south, and the nights are dark enough for northern lights again.
 - Chaga from birches was brewed in Finland as a coffee substitute in the war years.
-- The five strings change their tuning with the harmony, which a real kantele cannot do while you play. The strings you play are a harp, a calculated string and the sound of a fingertip, not a recording of a real kantele. In the orchestra a plucked psaltery, a relative, plays the kantele's part.
+- The strings change their tuning with the harmony, which a real kantele cannot do while you play. The strings you play are a harp, a calculated string and the sound of a fingertip, not a recording of a real kantele. In the orchestra a plucked psaltery, a relative, plays the kantele's part.
 
 The game takes liberties: no board path runs over a whole lake, cloudberries are ripe in late summer and not in September, and all this does not happen in four minutes. Or does it?
 

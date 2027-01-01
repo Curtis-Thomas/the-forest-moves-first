@@ -158,12 +158,12 @@ function makePainting() {
 }
 /** Soft noise that repeats, four kinds in one picture, so that the water needs only a few looks at it. */
 function ripples() {
-  const N = 256, d = new Uint8Array(N * N * 4);
-  for (let c = 0; c < 4; c++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+  const N = 256, d = new Uint8Array(N * N * 4), SIZES = [16, 32, 64];
+  for (let c = 0; c < 4; c++) { const nets = SIZES.map(cells => Float64Array.from({ length: cells * cells }, (_, k) => rnd((k % cells) * 1.7 + Math.floor(k / cells) * 57.3 + c * 911 + cells * 3))); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     let s = 0, a = 0.5;
-    for (const cells of [16, 32, 64]) { const x = i / N * cells, y = j / N * cells, x0 = Math.floor(x), y0 = Math.floor(y), e = (t: number) => t * t * (3 - 2 * t), h = (p: number, q: number) => rnd((p % cells) * 1.7 + (q % cells) * 57.3 + c * 911 + cells * 3), u = e(x - x0), w = e(y - y0); s += a * ((h(x0, y0) * (1 - u) + h(x0 + 1, y0) * u) * (1 - w) + (h(x0, y0 + 1) * (1 - u) + h(x0 + 1, y0 + 1) * u) * w); a *= 0.5; }
+    for (let n = 0; n < 3; n++) { const cells = SIZES[n], net = nets[n]; const x = i / N * cells, y = j / N * cells, x0 = Math.floor(x), y0 = Math.floor(y), e = (t: number) => t * t * (3 - 2 * t), h = (p: number, q: number) => net[(q % cells) * cells + p % cells], u = e(x - x0), w = e(y - y0); s += a * ((h(x0, y0) * (1 - u) + h(x0 + 1, y0) * u) * (1 - w) + (h(x0, y0 + 1) * (1 - u) + h(x0 + 1, y0 + 1) * u) * w); a *= 0.5; }
     d[(j * N + i) * 4 + c] = 255 * s / 0.875;
-  }
+  } }
   const t = new THREE.DataTexture(d, N, N);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
   return t;
@@ -426,7 +426,7 @@ export function makeLake(): Scene {
   const pads = many(LILY_PAD, new THREE.MeshLambertMaterial({ color: '#ffffff', emissive: '#0c1f22', transparent: true, depthWrite: false }), PADS, 0.8);
   const blooms = many(together(petals(0, 0.06, 0, 1)), new THREE.MeshLambertMaterial({ color: '#f3b6c6', emissive: '#6a2f48' }), BLOOMS, 1);
   const perch = many(makeLeaper(), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#4e4038', side: THREE.DoubleSide }), PERCH, 1);
-  const feathers = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#33262c' }), loons = many(LIFE.LOON, feathers, 2, 1), ducks = many(LIFE.DUCK, feathers, 1, 1), chicks = many(LIFE.CHICK, feathers, 7, 1);
+  const feathers = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#33262c' }), loons = many(LIFE.LOON, feathers, 3, 1), ducks = many(LIFE.DUCK, feathers, 4, 1);
   const flies = many(LIFE.FLY, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: '#3a3a44', side: THREE.DoubleSide }), FLIES, 1);
   for (let k = 0; k < PADS; k++) pads.setColorAt(k, tone.set('#2f6a58').lerp(new THREE.Color(k % 5 ? '#4d8f62' : '#a86a58'), rnd(k + 3) * 0.8));
   for (let k = 0; k < PERCH; k++) perch.setColorAt(k, tone.set('#ffffff').lerp(FISH[k % FISH.length], 0.12));
@@ -438,14 +438,14 @@ export function makeLake(): Scene {
   return {
     group,
     // The answer to a string opens outside the way, so nothing lies between her and the next notes
-    played(lane) { if (group.visible && near > 0.5) { nod = 1; const s = lane === 2 ? (rings.length % 2 ? 1 : -1) : Math.sign(lane - 2); ring(s * (11 + rnd(drift + lane) * 9), -10 - rnd(drift * 1.7) * 22, 9, 0.5, LIGHT[lane % 4]); } },
+    played(lane) { if (group.visible && near > 0.5) { nod = 1; const s = lane === 4 ? (rings.length % 2 ? 1 : -1) : Math.sign(lane - 4); ring(s * (11 + rnd(drift + lane) * 9), -10 - rnd(drift * 1.7) * 22, 9, 0.5, LIGHT[lane % 4]); } },
     draw({ at, seconds, dt, boom, soft, zOf }) {
       const seen = at > FROM - 10 && at < TO + 5, bar = at - FROM;
       group.visible = seen || painting.left() > 0 || first;
       if (!group.visible) return;
       const show = seen ? smooth(-7, 1, bar) * (1 - smooth(BARS - 3, BARS + 2.5, bar)) : 0;
       behind.mesh.visible = true;
-      for (const m of [front.mesh, water.mesh, traces.mesh, pads, blooms, perch, shore.mesh, sparks.mesh, loons, ducks, chicks, flies]) m.visible = seen || first; // in the very first picture everything is there once, so nothing has to be prepared later
+      for (const m of [front.mesh, water.mesh, traces.mesh, pads, blooms, perch, shore.mesh, sparks.mesh, loons, ducks, flies]) m.visible = seen || first; // in the very first picture everything is there once, so nothing has to be prepared later
       first = false;
       behind.u.uShow.value = front.u.uShow.value = show; behind.u.uTime.value = seconds;
       behind.u.uGrow.value = 1; front.u.uGrow.value = 0.94 + 0.30 * smooth(-8, BARS + 4, bar);
@@ -483,11 +483,11 @@ export function makeLake(): Scene {
       swim(loons, 0, LOONS, -19.5, 0, 0, 1.75, 0.4);
       const [lx, lz] = swim(loons, 1, LOONS, -19.5, 0.34, -3.4, 1.62, 0.4, down);
       if ((down > 0.5 ? 1 : 0) !== dived) { dived = down > 0.5 ? 1 : 0; if (step) ring(lx, lz, 7, 0.45, ROSE); }
-      for (let k = 0; k < 2; k++) swim(chicks, k, LOONS, -19.5, 0.32 + k * 0.17, 2.3 - k * 0.8, 1.35, 0.4);
+      swim(loons, 2, LOONS, -19.5, 0.5, 2.3, 1.4, 0.4); // in September the young ones are nearly grown
       swim(ducks, 0, DUCKS, 19, 0, 0, 1.75, 2.1);
-      for (let k = 0; k < 5; k++) swim(chicks, 2 + k, DUCKS, 19, 0.26 + k * 0.135, Math.sin(k * 2.3) * 0.4, 1.2 + (k % 3) * 0.08, 2.1);
-      for (const m of [loons, ducks, chicks]) m.instanceMatrix.needsUpdate = true;
-      loons.visible = bar > 3 && bar < BARS - 1; ducks.visible = bar > 8 && bar < BARS - 1; chicks.visible = loons.visible;
+      for (let k = 1; k < 4; k++) swim(ducks, k, DUCKS, 19, 0.12 + k * 0.2, Math.sin(k * 2.3) * 0.6, 1.36 + (k % 3) * 0.06, 2.1);
+      for (const m of [loons, ducks]) m.instanceMatrix.needsUpdate = true;
+      loons.visible = bar > 3 && bar < BARS - 1; ducks.visible = bar > 8 && bar < BARS - 1;
 
       // Dragonflies stand in the air over the lilies, and dart to the next flower on the beat
       flies.visible = alive > 0.01;

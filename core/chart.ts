@@ -1,7 +1,8 @@
-import { BURST, CLOUD, EASY, FADES, HARD, HEAVEN, HIMMELI, HOME_ROW, IMPOSSIBLE, LAKE, PLACES, SKY, STARTS, TAPIO, placeAt, type Level } from './balance.ts';
+import { BURST, LANES, CLOUD, EASY, FADES, HARD, HEAVEN, HIMMELI, HOME_ROW, IMPOSSIBLE, LAKE, PLACES, SKY, STARTS, TAPIO, placeAt, type Level } from './balance.ts';
 
 // What the player plays, written by hand, the same in every run, so it can be learned like a piece of music.
 // One line is one bar. It has four moments (boom, between, clap, between), or eight for the fast ones. 1 to 5 are the strings, - is a rest.
+// It is written for five strings. Easy takes the three in the middle, and for Hard `wider` lays it over seven.
 // There is only one way, and one right string at a time. Nothing has to be chosen.
 const bars = (text: string) => text.trim().split('\n').map(l => l.trim());
 const SCORES = [
@@ -240,12 +241,13 @@ function simpler(all: number[], level: Level, bar: number, beat: number): number
   return !beat && all.length > 1 && placeAt(bar) >= LAKE ? [all[0], all.at(-1)!] : [one];
 }
 /** Impossible: eight moments in every bar, from the birches on. That is as many notes a second as the climax of Hard, and scene by scene
- *  more of them become two and three strings. No string ever comes twice in a row, so ten very good fingers could do it. Only the cloud is a rest. */
-const RUNS = ['12345432', '13243542', '15243514', '13531353', '54321234', '53423124', '51423152', '24135241'];
+ *  more of them become two and three strings. No string ever comes twice in a row, so nine very good fingers could do it. Only the cloud is a rest. */
+const RUNS = ['12345678', '98765432', '13243546', '97866857', '15263748', '95847362', '13579753', '51627384', '45362718', '59483726'];
+const ALL = Array.from({ length: LANES }, (_, l) => l);
 function impossible(): Map<number, number[][]> {
   const out = new Map<number, number[][]>(), rest = (bar: number) => bar < 2 || bar === SKY || (bar >= FADES && bar < STARTS[CLOUD + 1]) || bar >= HOME_ROW - 2;
   const line = (bar: number) => [...RUNS[(bar * 5 + (bar >> 3)) % RUNS.length]].map(c => Number(c) - 1), singles = Array.from({ length: HOME_ROW }, (_, bar) => line(bar)).flat();
-  for (let i = 1; i < singles.length; i++) if (singles[i] === singles[i - 1]) singles[i] = [0, 1, 2, 3, 4].find(l => l !== singles[i - 1] && l !== singles[i + 1])!;
+  for (let i = 1; i < singles.length; i++) if (singles[i] === singles[i - 1]) singles[i] = ALL.find(l => l !== singles[i - 1] && l !== singles[i + 1])!;
   let before: number[] = [];
   for (let bar = 0; bar < HOME_ROW; bar++) {
     if (rest(bar)) { before = []; continue; }
@@ -255,11 +257,19 @@ function impossible(): Map<number, number[][]> {
       return slot < (place === HIMMELI ? 6 : place >= TAPIO ? 5 : place === LAKE ? 1 : 0) && (place === HIMMELI || slot % 4 === 0) ? 2 : 1;
     };
     out.set(bar, Array.from({ length: rest(bar + 1) ? 7 : 8 }, (_, slot) => {
-      const i = bar * 8 + slot, one = singles[i], free = [0, 1, 2, 3, 4].filter(l => l !== one && l !== singles[i + 1] && !before.includes(l)).sort((a, b) => Math.abs(b - one) - Math.abs(a - one));
+      const i = bar * 8 + slot, one = singles[i], free = ALL.filter(l => l !== one && l !== singles[i + 1] && !before.includes(l)).sort((a, b) => Math.abs(Math.abs(a - one) - 3) - Math.abs(Math.abs(b - one) - 3) || ((a + i) % 2) - ((b + i) % 2)); // three strings away lies well in the hand
       return before = [one, ...free.slice(0, more(slot))].sort();
     }));
   }
   return out;
+}
+/** Hard has seven strings. The hand moves along them every two bars, chords open up to both sides, and the runs of the climax go all the way. */
+const MOVES = [1, 1, 1, 0, 2, 1, 0, 2], LONGER: Record<string, string> = { '12345432': '12345676', '54321234': '76543212', '13243542': '13243546', '13531353': '14741474', '53423124': '75645342' };
+function wider(all: number[], bar: number, line: string[], slot: number): number[] {
+  const run = LONGER[line.join('')];
+  if (run) return [Number(run[slot])];
+  if (all.length > 1 && (all.length > 2 || all.at(-1)! - all[0] > 3)) return all.map((l, k) => l + 2 + (k === 0 ? -1 : k === all.length - 1 ? 1 : 0));
+  return all.map(l => l + 1 + MOVES[(bar >> 1) % MOVES.length]);
 }
 export function makeChart(level: Level = HARD): Note[] {
   const out: Note[] = [], full = level === IMPOSSIBLE ? impossible() : null;
@@ -271,7 +281,7 @@ export function makeChart(level: Level = HARD): Note[] {
     }
     SCORES[place][bar - STARTS[place]].split(/\s+/).forEach((what, slot, line) => {
       if (what === '-') return;
-      const all = [...what].map(c => Number(c) - 1), lanes = simpler(all, level, bar, slot / line.length * 2);
+      const all = [...what].map(c => Number(c) - 1), lanes = level >= HARD ? wider(all, bar, line, slot) : simpler(all, level, bar, slot / line.length * 2).map(l => l + 2);
       if (lanes.length) out.push({ t: bar + slot / line.length, bar, place, lanes, grand: all.length > 2, hit: lanes.map(() => false), done: false, closed: false });
     });
   }

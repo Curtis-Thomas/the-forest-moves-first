@@ -1,34 +1,38 @@
-import { CLOUD, FREE_BARS, HARD, HOME_ROW, LANES, LOST, MISSES, PERFECT, PLACES, RESCUE, STARS, STARTS, STRAYS, STREAKS, TAPIO, TRUST, WINDOW, placeAt, type Level } from './balance.ts';
+import { CARRY, CLOUD, FREE_BARS, HARD, HOME_ROW, JUDGE, LANES, LOST, MIDDLE, MISSES, PARTS, PHRASE, PICKS, PLACES, RESCUE, STARS, STARTS, STRAYS, STREAKS, TAPIO, TRUST, WON, barSeconds, isGate, placeAt, type Level, type Mark } from './balance.ts';
 import { makeChart, type Note } from './chart.ts';
 
 // Rules only. On the boom the trees step into the way. Every string that is played in time opens its lane, and she runs where it opened.
 // On Easy and Normal nobody can fail: what is not played stays closed, and she slips through between the branches.
 // On Hard and Impossible the forest loses its trust with every miss, and when nothing is left of it, it closes the way.
-export type Happening = { kind: 'missed' | 'place' | 'home' | 'jacket' | 'closed'; row: number; lost?: number; note?: Note };
-export type Timing = 'perfect' | 'good' | 'stray';
-export type Pluck = { timing: Timing; lane: number; note?: Note; count: number; whole: boolean; lost: number }; // whole: the last string of its chord
+export type Happening = { kind: 'missed' | 'place' | 'home' | 'jacket' | 'closed' | 'gate'; row: number; lost?: number; note?: Note; open?: number; count?: number }; // gate: how far it was open when she came through, and what stood behind it
+export type Timing = Mark | 'stray';
+export type Pluck = { timing: Timing; lane: number; note?: Note; count: number; whole: boolean; lost: number; off: number }; // off: seconds, below 0 is early. // whole: the last string of its chord
 export type Run = {
   level: Level;
   notes: Note[]; start: number; at: number; first: number; next: number; // first: the first note that is not over yet. next: the next place
   lane: number; opened: boolean[][]; // where she runs to, and which lanes of which bar are open
   jacket: boolean; freeUntil: number;
-  basket: number; streak: number; longest: number; missed: number; strays: number; perfect: number; played: number;
+  gate: number; // the next bar that has not been looked at for a gate
+  basket: number; streak: number; longest: number; missed: number; strays: number;
+  marks: Record<Mark | 'miss', number>; off: number; // how every string was played, and all the seconds too late added up
   hits: number[]; totals: number[]; over: boolean;
   astray: number; // misses in a row, whatever the streak does
   trust: number; // 1: the forest lets her pass. 0: it closes
 };
-const MIDDLE = (LANES - 1) / 2;
 export const newRun = (place = 0, level: Level = HARD): Run => {
   const start = STARTS[place], notes = makeChart(level), totals = PLACES.map(() => 0);
   for (const n of notes) totals[n.place]++;
   return {
     level, notes, start, at: start - 1, first: notes.findIndex(n => n.t >= start), next: place, lane: MIDDLE, opened: Array.from({ length: HOME_ROW }, () => Array<boolean>(LANES).fill(false)),
-    jacket: false, freeUntil: -1, basket: 0, streak: 0, longest: 0, missed: 0, strays: 0, perfect: 0, played: 0, hits: PLACES.map(() => 0), totals, over: false, astray: 0, trust: 1,
+    jacket: false, freeUntil: -1, gate: start, basket: 0, streak: 0, longest: 0, missed: 0, strays: 0, marks: { perfect: 0, good: 0, bad: 0, miss: 0 }, off: 0, hits: PLACES.map(() => 0), totals, over: false, astray: 0, trust: 1,
   };
 };
 export const times = (run: Run) => 1 + STREAKS.filter(s => run.streak >= s).length;
 /** The jacket is inside out: for a while every string is the right one. */
 export const isFree = (run: Run, at: number) => at <= run.freeUntil;
+/** How far from its moment a note may be played, in bars. */
+const reach = (run: Run, t: number, mark: Mark = 'bad') => JUDGE[run.level][mark] / barSeconds(t);
+export const played = (run: Run) => run.marks.perfect + run.marks.good + run.marks.bad;
 export const share = (run: Run, place: number) => Math.min(1, run.hits[place] / run.totals[place] + 1e-9);
 /** How far the gate at the end of these bars is open, 0 to 1: the share of its notes that were played. */
 export function openness(run: Run, from: number, to: number) {
@@ -48,22 +52,24 @@ function trust(run: Run, what: 'hit' | 'miss' | 'stray', many = 1) {
   const t = TRUST[run.level];
   if (placeAt(run.at) < CLOUD) run.trust = Math.max(t.least, Math.min(1, run.trust + (what === 'hit' ? t.hit : -t[what]) * many));
 }
-function hit(run: Run, note: Note, k: number) {
-  trust(run, 'hit');
+/** A bad one sounds and opens the way, but it does not lengthen the streak and the forest does not trust her more. */
+function hit(run: Run, note: Note, k: number, mark: Mark) {
+  if (mark !== 'bad') trust(run, 'hit');
+  run.marks[mark]++;
   note.hit[k] = true;
   note.done = note.hit.every(Boolean);
-  run.hits[note.place] += 1 / note.lanes.length;
+  run.hits[note.place] += PARTS[mark] / note.lanes.length;
   run.missed = run.strays = run.astray = 0;
-  run.streak++;
+  if (mark !== 'bad') run.streak++;
   run.longest = Math.max(run.longest, run.streak);
-  const count = PLACES[note.place].worth * times(run);
+  const count = PLACES[note.place].worth * times(run) * PICKS[mark];
   run.basket += count;
   return count;
 }
 /** One string is plucked, now. */
 export function pluck(run: Run, lane: number): Pluck | null {
   if (run.over) return null;
-  const free = isFree(run, run.at), window = WINDOW[run.level];
+  const free = isFree(run, run.at), window = reach(run, run.at);
   let best: Note | undefined, k = -1;
   for (let i = run.first; i < run.notes.length && run.notes[i].t <= run.at + window; i++) {
     const n = run.notes[i];
@@ -73,13 +79,12 @@ export function pluck(run: Run, lane: number): Pluck | null {
     best = n; k = j;
   }
   if (!best) trust(run, 'stray');
-  if (!best) return { timing: 'stray', lane, count: 0, whole: false, lost: ++run.strays >= STRAYS && run.level >= HARD ? end(run) : 0 };
-  const timing = Math.abs(run.at - best.t) <= PERFECT[run.level] ? 'perfect' : 'good', count = hit(run, best, k), to = free ? lane : best.lanes[k];
-  run.played++;
-  if (timing === 'perfect') run.perfect++;
+  if (!best) return { timing: 'stray', lane, count: 0, whole: false, off: 0, lost: ++run.strays >= STRAYS && run.level >= HARD ? end(run) : 0 };
+  const off = (run.at - best.t) * barSeconds(best.t), limits = JUDGE[run.level], timing = Math.abs(off) <= limits.perfect ? 'perfect' : Math.abs(off) <= limits.good ? 'good' : 'bad', count = hit(run, best, k, timing), to = free ? lane : best.lanes[k];
+  run.off += off;
   run.opened[best.bar][to] = true;
   run.lane = to;
-  return { timing, lane, note: best, count, whole: best.done, lost: 0 };
+  return { timing, lane, note: best, count, whole: best.done, lost: 0, off };
 }
 /** Runs on to the given bar and tells what happened on the way. */
 export function advance(run: Run, to: number) {
@@ -87,10 +92,11 @@ export function advance(run: Run, to: number) {
   if (run.over) return out;
   run.at = Math.max(run.at, to);
   for (; run.next < STARTS.length && STARTS[run.next] <= run.at; run.next++) out.push({ kind: 'place', row: STARTS[run.next] });
-  for (; run.first >= 0 && run.first < run.notes.length && run.notes[run.first].t + WINDOW[run.level] < run.at; run.first++) {
+  for (; run.first >= 0 && run.first < run.notes.length && run.notes[run.first].t + reach(run, run.at) < run.at; run.first++) {
     const n = run.notes[run.first];
     if (n.done || n.closed) continue;
     n.closed = true;
+    run.marks.miss += n.hit.filter(h => !h).length;
     trust(run, 'miss', n.hit.filter(h => !h).length);
     if (n.hit.some(Boolean)) continue; // a part of a chord is not a miss
     run.astray++;
@@ -102,6 +108,11 @@ export function advance(run: Run, to: number) {
       run.freeUntil = n.bar + FREE_BARS;
       out.push({ kind: 'jacket', row: n.bar });
     }
+  }
+  for (; run.gate < HOME_ROW && run.gate + 1.1 < run.at; run.gate++) if (isGate(run.gate)) { // just behind it, when every string on the way is judged
+    const open = openness(run, run.gate - PHRASE + 1, run.gate), count = open >= WON ? Math.round(CARRY * open * PLACES[placeAt(run.gate)].worth * times(run)) : 0;
+    run.basket += count;
+    out.push({ kind: 'gate', row: run.gate, open, count });
   }
   if (run.trust <= 0) { run.over = true; out.push({ kind: 'closed', row: Math.floor(run.at) }); return out; }
   if (run.at >= HOME_ROW) { run.over = true; out.push({ kind: 'home', row: HOME_ROW }); }

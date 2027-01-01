@@ -270,7 +270,7 @@ function makeThreads() {
   return {
     all,
     send(lane: number, x: number, tx: number, ty: number) {
-      const s = all[turn++ % all.length], p = s.mesh.geometry.attributes.position as THREE.BufferAttribute, bow = (lane - 2) * 9 + (turn % 2 ? 3 : -3);
+      const s = all[turn++ % all.length], p = s.mesh.geometry.attributes.position as THREE.BufferAttribute, bow = (lane - 4) * 5 + (turn % 2 ? 3 : -3);
       for (let i = 0; i <= N; i++) {
         const t = i / N, e = t * t, cx = x + (tx - x) * e + Math.sin(t * Math.PI) * bow, cy = 1 + (ty - 1) * t ** 1.6 + Math.sin(t * Math.PI) * 5, cz = -0.6 + (FAR + 6) * t ** 1.5, w = 0.16 + t * 1.5;
         p.setXYZ(i * 2, cx - w, cy, cz); p.setXYZ(i * 2 + 1, cx + w, cy, cz);

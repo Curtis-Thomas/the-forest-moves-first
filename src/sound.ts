@@ -39,12 +39,12 @@ const SEAT: Record<string, [number, number]> = {
 const seatOf = (voice: string) => SEAT[voice] ? voice : voice.startsWith('frame') ? 'frame' : voice.startsWith('choir') ? 'choir' : ['boom-1', 'clap-1', 'tap'].includes(voice) ? 'drums' : 'far';
 const EXACT = new Set(['boom-1', 'clap-1', 'bdrum', 'bdrumf', 'crash', 'timp', 'kantele']); // the player listens to these, so they never drift
 
-const skyName = (bar: number) => Array.from({ length: LANES }, (_, l) => stringNote(bar, l)).join('.');
+const skyName = (bar: number) => Array.from({ length: LANES }, (_, l) => stringNote(bar, l)).slice(2, 7).join('.');
 /** Every string and every chord of the climax that the player can meet, made once. */
 async function stringBank(bank: Bank, rate: number) {
   const bars = Array.from({ length: HOME_ROW }, (_, i) => i), fiveAt = (i: number) => Array.from({ length: LANES }, (_, l) => stringNote(i, l));
   // One at a time, or the picture would stand still for a second or two.
-  const jobs: [number[], [string, number[]][]][] = [...[...new Set(bars.flatMap(fiveAt))].map((m): [number[], []] => [[m], []]), ...[...new Map(bars.filter(i => i >= BURST && placeAt(i) === HIMMELI).map((i): [string, number[]] => [`sky-${skyName(i)}`, fiveAt(i)]))].map((c): [number[], [string, number[]][]] => [[], [c]])];
+  const jobs: [number[], [string, number[]][]][] = [...[...new Set(bars.flatMap(fiveAt))].map((m): [number[], []] => [[m], []]), ...[...new Map(bars.filter(i => i >= BURST && placeAt(i) === HIMMELI).map((i): [string, number[]] => [`sky-${skyName(i)}`, fiveAt(i).slice(2, 7)]))].map((c): [number[], [string, number[]][]] => [[], [c]])];
   for (const j of jobs) { await makeKantele(bank, rate, ...j); await new Promise(r => setTimeout(r, 12)); }
 }
 
@@ -79,13 +79,13 @@ export function makeMixer(ctx: BaseAudioContext, bank: Bank, raw = false) {
     chairs.set(name, g);
     return g;
   };
-  // The player's own instrument: five strings from left to right, close by, with only a trace of the hall.
-  const own = [-0.2, -0.1, 0, 0.1, 0.2].map(pan => { const p = ctx.createStereoPanner(); p.pan.value = pan; p.connect(sounds); p.connect(gain(room, 0.26)); return gain(p); });
+  // The player's own instrument: the strings from left to right, close by, with only a trace of the hall.
+  const own = [-0.3, -0.25, -0.2, -0.1, 0, 0.1, 0.2, 0.25, 0.3].map(pan => { const p = ctx.createStereoPanner(); p.pan.value = pan; p.connect(sounds); p.connect(gain(room, 0.26)); return gain(p); });
   const ringing: (GainNode | null)[] = own.map(() => null);
   let struck = -1;
   // The kantele is a wooden box, not only strings: a warm body, soft fingertips and no steel.
   const wood = new Map<AudioNode, AudioNode>();
-  for (const to of [chair('kantele'), own[2]]) {
+  for (const to of [chair('kantele'), own[4]]) {
     const f = ([['lowpass', 1900, 0.4, 0], ['lowpass', 3000, 0.4, 0], ['peaking', 230, 0.8, 7], ['peaking', 460, 0.9, 5]] as [BiquadFilterType, number, number, number][]).map(([type, hz, width, db]) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = hz; b.Q.value = width; b.gain.value = db; return b; });
     f.forEach((b, k) => b.connect(f[k + 1] ?? to));
     wood.set(to, f[0]);
@@ -168,9 +168,9 @@ export function makeMixer(ctx: BaseAudioContext, bank: Bank, raw = false) {
     quiet(t = ctx.currentTime) { rain.gain.setTargetAtTime(0, t, 0.5); },
     stop() { hush(ctx.currentTime, 0.2); },
     /** The forest closes: the music sinks away, and one great drum. */
-    close(t = ctx.currentTime) { hush(t, 0.45); rain.gain.setTargetAtTime(0, t, 0.5); start('bdrum', t, 0.8, 0.8, own[2]); start('bdrum', t + 1.1, 0.6, 0.7, own[2]); },
+    close(t = ctx.currentTime) { hush(t, 0.45); rain.gain.setTargetAtTime(0, t, 0.5); start('bdrum', t, 0.8, 0.8, own[4]); start('bdrum', t + 1.1, 0.6, 0.7, own[4]); },
     /** The player plucks a string. Each sound was finished while loading, so this is one source and answers at once. */
-    pluck(bar: number, lane: number, how: 'perfect' | 'good' | 'stray' | 'soft' | 'sky', times = 1, t = ctx.currentTime) {
+    pluck(bar: number, lane: number, how: 'perfect' | 'good' | 'bad' | 'stray' | 'soft' | 'sky', times = 1, t = ctx.currentTime) {
       const row = Math.max(0, Math.min(HOME_ROW - 1, bar)), midi = stringNote(row, lane);
       // A string that is plucked again stops ringing first, as on a real one. So fast runs stay clear.
       const hand = gain(own[lane], SWELL[placeAt(row)] * (t - struck < 0.17 ? 0.5 : t - struck < 0.3 ? 0.62 : 1)); // fast runs and chords add up, so each note in them is softer
@@ -179,18 +179,18 @@ export function makeMixer(ctx: BaseAudioContext, bank: Bank, raw = false) {
       ringing[lane] = hand;
       if (how === 'sky') return start(`sky-${skyName(row)}`, t, 0.55, 1, hand, 0, 'whole');
       if (how === 'stray') return start(`stray-${midi}`, t, 0.36, 1, hand, 0, 'whole');
-      start(`string-${midi}`, t, how === 'perfect' ? 0.66 : how === 'soft' ? 0.26 : 0.58, 1, hand, 0, 'whole'); // soft: beside the music, but every string fits the harmony
-      if (times > 1 && how !== 'soft') start(`deep-${midi}`, t, [0, 0, 0.18, 0.3, 0.42][times] ?? 0.42, 1, hand, 0, 'whole'); // the longer the streak, the bigger the instrument
+      start(`string-${midi}`, t, how === 'perfect' ? 0.66 : how === 'soft' ? 0.26 : how === 'bad' ? 0.34 : 0.58, 1, hand, 0, 'whole'); // soft: beside the music, but every string fits the harmony
+      if (times > 1 && how !== 'soft' && how !== 'bad') start(`deep-${midi}`, t, [0, 0, 0.18, 0.3, 0.42][times] ?? 0.42, 1, hand, 0, 'whole'); // the longer the streak, the bigger the instrument
     },
     /** The streak reaches the next step: the harp runs up. */
     rise(row: number, t = ctx.currentTime) {
-      [0, 12, 24].flatMap(up => [0, 1, 2].map(l => stringNote(Math.max(0, Math.min(HOME_ROW - 1, row)), l) - 12 + up)).forEach((n, j) => play({ voice: 'harp', midi: n, at: 0, long: 0, v: 0.16 + j * 0.015 }, t + j * 0.045, 0));
+      [0, 12, 24].flatMap(up => [2, 3, 4].map(l => stringNote(Math.max(0, Math.min(HOME_ROW - 1, row)), l) - 12 + up)).forEach((n, j) => play({ voice: 'harp', midi: n, at: 0, long: 0, v: 0.16 + j * 0.015 }, t + j * 0.045, 0));
       start('shimmer', t, 0.2, 1.2, chair('far'));
     },
     /** The tea in the story: a slow, warm harp that opens upward. */
-    glow(t = ctx.currentTime) { [0, 12].flatMap(up => [0, 1, 2, 3].map(l => stringNote(0, l) - 24 + up)).forEach((n, j) => play({ voice: 'harp', midi: n, at: 0, long: 0, v: 0.2 - j * 0.008 }, t + j * 0.17, 0)); },
-    stumble(t = ctx.currentTime) { start('bdrum', t, 0.4, 1.3, own[2]);  },
-    jacket(t = ctx.currentTime) { start('whoosh', t, 0.3, 0.8, own[2]); [74, 69, 66, 62].forEach((n, k) => play({ voice: 'harp', midi: n, at: 0, long: 0, v: 0.35 }, t + 0.1 + k * 0.1, 0, own[2])); },
+    glow(t = ctx.currentTime) { [0, 12].flatMap(up => [2, 3, 4, 5].map(l => stringNote(0, l) - 24 + up)).forEach((n, j) => play({ voice: 'harp', midi: n, at: 0, long: 0, v: 0.2 - j * 0.008 }, t + j * 0.17, 0)); },
+    stumble(t = ctx.currentTime) { start('bdrum', t, 0.4, 1.3, own[4]);  },
+    jacket(t = ctx.currentTime) { start('whoosh', t, 0.3, 0.8, own[4]); [74, 69, 66, 62].forEach((n, k) => play({ voice: 'harp', midi: n, at: 0, long: 0, v: 0.35 }, t + 0.1 + k * 0.1, 0, own[4])); },
   };
 }
 
@@ -207,7 +207,7 @@ export async function makeSound() {
   };
   // The audio clock moves in steps on many computers, which would make the picture stutter. So time runs on the clock of the
   // page and is only pulled gently towards the audio clock. It never runs backwards, and stands still while the sound is paused.
-  let now = 0, page = performance.now(), shownAt = 0;
+  let now = 0, page = performance.now(), shownAt = 0, lag = 0;
   const clock = () => {
     const t = performance.now(), real = ctx.currentTime, dt = (t - page) / 1000;
     page = t;
@@ -219,10 +219,13 @@ export async function makeSound() {
   };
   return {
     ctx, mix,
+    /** What the player asked for: everything comes so many seconds later. */
+    late(seconds: number) { lag = seconds; },
     start(bar: number) { first = bar; starts = []; planned = 0; now = shownAt = ctx.currentTime; page = performance.now(); zero = now + 0.12; let into = 0; for (let i = -1; i < bar; i++) into += barSeconds(i); mix.orchestra(zero, into); delay = ctx.outputLatency || ctx.baseLatency || 0; },
     /** Where in the music the player's ears are right now, in bars. */
     at() {
-      const t = Math.max(0, clock() - zero - delay);
+      delay += ((ctx.outputLatency || ctx.baseLatency || 0) - delay) * 0.01; // it is often known only after a moment, and changes with the headphones
+      const t = Math.max(0, clock() - zero - delay - lag);
       let n = 0;
       while (time(n + 1) <= t) n++;
       return first + n + (t - time(n)) / (time(n + 1) - time(n));

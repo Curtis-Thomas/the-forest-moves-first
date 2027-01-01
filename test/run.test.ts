@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BURST, EASY, FADES, HARD, HIMMELI, IMPOSSIBLE, CLOUD, HOME_ROW, LAKE, LIFTS, PLACES, SKY, STARTS, NORMAL, TAPIO, WINDOW, barSeconds, bpm, placeAt } from '../core/balance.ts';
+import { BURST, EASY, FADES, HARD, HIMMELI, IMPOSSIBLE, CLOUD, HOME_ROW, LAKE, LIFTS, PLACES, SKY, STARTS, MIDDLE, NORMAL, REACH, TAPIO, JUDGE, barSeconds, bpm, placeAt } from '../core/balance.ts';
 import { play } from '../core/bot.ts';
 import { makeChart, wellFormed } from '../core/chart.ts';
 import { advance, isFree, newRun, openness, pluck, share, stars, times, whole } from '../core/run.ts';
@@ -9,10 +9,13 @@ const sure = { late: 0, shaky: 0, overlook: 0 };
 test('the chart: every bar is written, strings are real, and nobody needs more than three fingers', () => {
   assert.ok(wellFormed());
   for (const level of [EASY, NORMAL, HARD] as const) for (const n of makeChart(level)) {
-    assert.ok(n.lanes.length >= 1 && n.lanes.length <= 3 && n.lanes.every(l => l >= 0 && l < 5) && new Set(n.lanes).size === n.lanes.length, `bar ${n.bar}`);
+    assert.ok(n.lanes.length >= 1 && n.lanes.length <= 3 && n.lanes.every(l => Math.abs(l - MIDDLE) <= REACH[level]) && new Set(n.lanes).size === n.lanes.length, `bar ${n.bar}`);
     if (level < HARD) assert.ok((n.t * 2) % 1 === 0 && n.lanes.length <= level + 1);
-    if (level === EASY) assert.ok(n.lanes[0] >= 1 && n.lanes[0] <= 3);
   }
+});
+test('the better you play, the more strings: 3, 5, 7 and 9, and every one of them is used', () => {
+  for (const level of [EASY, NORMAL, HARD, IMPOSSIBLE] as const) assert.equal(new Set(makeChart(level).flatMap(n => n.lanes)).size, [3, 5, 7, 9][level]);
+  for (const level of [HARD, IMPOSSIBLE] as const) { const c = makeChart(level); for (let i = 1; i < c.length; i++) assert.ok(c[i].lanes.every((l, k) => !k || l > c[i].lanes[k - 1])); }
 });
 test('it is learned step by step: one string, then small runs, then two at once in the lake, three with Tapio', () => {
   const most = (p: number) => Math.max(...makeChart().filter(n => n.place === p).map(n => n.lanes.length));
@@ -24,6 +27,7 @@ test('played well, everything opens and it is worth five stars', () => {
   {
     const r = play(sure);
     assert.equal(r.over, true);
+    assert.deepEqual([r.marks.good, r.marks.bad, r.marks.miss], [0, 0, 0]);
     for (let p = 0; p < PLACES.length; p++) assert.ok(share(r, p) > 0.999, `place ${p}`);
     assert.equal(stars(whole(r)), 5);
     assert.equal(times(r), 4);
@@ -50,15 +54,15 @@ test('a gate opens by what was played on the way to it', () => {
   assert.equal(openness(r, 4, 7), 0);
 });
 test('timing: on the note, near it, beside it, and never twice', () => {
-  for (const [late, said] of [[0, 'perfect'], [0.1, 'good'], [-0.1, 'good'], [WINDOW[HARD] + 0.02, 'stray']] as const) {
-    const r = newRun(), n = r.notes[0];
-    advance(r, n.t + late);
+  for (const level of [EASY, NORMAL, HARD, IMPOSSIBLE] as const) for (const [late, said] of [[0, 'perfect'], [JUDGE[level].good - 0.002, 'good'], [-JUDGE[level].good + 0.002, 'good'], [JUDGE[level].bad - 0.004, 'bad'], [-JUDGE[level].bad + 0.004, 'bad'], [JUDGE[level].bad + 0.01, 'stray']] as const) {
+    const r = newRun(0, level), n = r.notes[0];
+    advance(r, n.t + late / barSeconds(n.t));
     assert.equal(pluck(r, n.lanes[0])!.timing, said);
     assert.equal(pluck(r, n.lanes[0])!.timing, 'stray');
   }
   const r = newRun();
   advance(r, r.notes[0].t);
-  assert.equal(pluck(r, 0)!.timing, 'stray', 'the wrong string');
+  assert.equal(pluck(r, 7)!.timing, 'stray', 'the wrong string');
 });
 test('one miss is forgiven, two in a row end the streak, and so does plucking about', () => {
   const r = newRun(0);
@@ -75,7 +79,7 @@ test('the jacket: when the forest has her, every string is right for a while', (
   for (let at = r.at; !r.jacket; at += 0.05) advance(r, at);
   const n = r.notes.find(n => !n.done && !n.closed && n.t > r.at)!;
   advance(r, n.t);
-  assert.ok(isFree(r, r.at) && pluck(r, (n.lanes[0] + 1) % 5)!.timing !== 'stray');
+  assert.ok(isFree(r, r.at) && pluck(r, n.lanes[0] + 1)!.timing !== 'stray');
 });
 test('the dark is one short bar, nothing rests before it, and the summit is the hardest of all', () => {
   const c = makeChart();
@@ -127,6 +131,14 @@ test('easy and normal can never be lost, hard and impossible can, but not by one
   for (const level of [HARD, IMPOSSIBLE] as const) { const { r, kind } = walk(level); assert.equal(kind, 'closed'); assert.ok(r.at > 4 && r.at < STARTS[LAKE], String(r.at)); }
   for (const level of [HARD, IMPOSSIBLE] as const) { const r = play({ level, ...sure }); assert.ok(r.trust === 1 && r.at >= HOME_ROW); }
   const m = newRun(0, IMPOSSIBLE); // hammering on every string at once does not help
-  for (let at = 0; at < STARTS[LAKE] && !m.over; at += 0.06) { advance(m, at); for (let l = 0; l < 5; l++) pluck(m, l); }
+  for (let at = 0; at < STARTS[LAKE] && !m.over; at += 0.06) { advance(m, at); for (let l = 0; l < 9; l++) pluck(m, l); }
   assert.ok(m.over);
+});
+test('an open gate is worth something, a shut one is not, and the last one stands before the house', () => {
+  const gates = (r: ReturnType<typeof newRun>, out: ReturnType<typeof advance>) => out.filter(e => e.kind === 'gate');
+  const r = newRun(0, EASY), shut = gates(r, advance(r, 999));
+  assert.ok(shut.length === SKY / 4 + 1 && shut.every(e => e.count === 0 && e.open! < 0.01), String(shut.length));
+  const s = newRun(0, EASY), open = [];
+  for (const n of s.notes.slice(0, 40)) { open.push(...gates(s, advance(s, n.t))); for (const l of n.lanes) pluck(s, l); }
+  assert.ok(open.length > 3 && open.every(e => e.open === 1 && e.count! > 0));
 });

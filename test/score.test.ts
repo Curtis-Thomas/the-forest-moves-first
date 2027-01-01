@@ -14,11 +14,11 @@ test('every note is in the key', () => {
     for (const n of bar(i, 4)) if (!DRUMS.test(n.voice)) assert.ok(D_MAJOR.has((n.midi - up + 120) % 12), `bar ${i}: ${n.voice} ${n.midi}`);
   }
 });
-test('the five strings rise from left to right and always fit the harmony, whatever is played together', () => {
+test('the nine strings rise from left to right and always fit the harmony, whatever is played together', () => {
   for (let i = 0; i < HOME_ROW; i++) {
-    const up = i < LIFTS || i >= STARTS[HOME] ? 0 : i < HEAVEN ? 2 : 4, fits = new Set(chordAt(i).notes.map(n => (n + up) % 12)), five = [0, 1, 2, 3, 4].map(l => stringNote(i, l));
+    const up = i < LIFTS || i >= STARTS[HOME] ? 0 : i < HEAVEN ? 2 : 4, fits = new Set(chordAt(i).notes.map(n => (n + up) % 12)), five = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(l => stringNote(i, l));
     for (const [l, n] of five.entries()) { assert.ok(fits.has(n % 12), `bar ${i}, string ${l}`); if (l) assert.ok(n > five[l - 1]); }
-    assert.ok(five[0] >= 64 && five[4] <= 87);
+    assert.ok(five[2] >= 64 && five[6] <= 87 && five[0] >= 55 && five[8] <= 95);
   }
 });
 test('the orchestra grows, and leaves again', () => {

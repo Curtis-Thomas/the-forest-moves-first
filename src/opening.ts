@@ -7,7 +7,9 @@ import { HEATHER, HIMMELI_SHAPE, TREES } from './shapes.ts';
  *  While it is on it owns the camera, and it may move the girl and the house. Everything hangs on one clock, so it can be hurried along. */
 export type Parts = { scene: THREE.Scene; camera: THREE.PerspectiveCamera; girl: ReturnType<typeof makeGirl>; cottage: ReturnType<typeof makeHouse> };
 /** What the page does for the story: its words, the warm veil between two pictures, its sounds, and what comes after it. */
-export type Stage = { say(who: string, what: string): void; veil(v: number): void; sound(what: 'glow' | 'pluck'): void; ready(): void };
+export type Stage = { say(who: string, what: string): void; veil(v: number): void; pluck(): void; ready(): void;
+  /** waits: the sounds are not here yet, so the story stays before the house. clock: the second of the story, for its sounds (tale.ts). */
+  waits(): boolean; clock(t: number, hurried: boolean): void };
 const YARD = new THREE.Vector3(500, 0, 0), ROOM = new THREE.Vector3(1000, 0, 0); // far from the forest, each in its own evening
 // The seconds of the story
 const INSIDE = 2, SIP = 11.6, WAVE = 14.5, OUT = 17.4, SLIDES = 18.9, PLUCK = 23, READY = 25, END = 27.2;
@@ -106,7 +108,7 @@ function kuksa() {
   const burl = (x: number, y: number, z: number) => mix('#a56a34', '#e8b777', 0.55 + 0.28 * Math.sin(y * 26 + 3 * Math.sin(x * 7) + 2 * Math.sin(z * 9)) + 0.16 * Math.sin(x * 23 + z * 17));
   const cup = turned([[0.001, 0], [0.19, 0], [0.32, 0.055], [0.4, 0.17], [0.415, 0.31], [0.4, 0.355], [0.372, 0.335], [0.355, 0.2], [0.27, 0.08], [0.001, 0.06]], 72, 60);
   const s = new THREE.Shape(), h = new THREE.Path();
-  s.moveTo(0.36, -0.15); s.bezierCurveTo(0.52, -0.13, 0.6, -0.12, 0.74, -0.1); s.bezierCurveTo(0.88, -0.07, 0.88, 0.07, 0.74, 0.1); s.bezierCurveTo(0.6, 0.12, 0.52, 0.13, 0.36, 0.15);
+  s.moveTo(0.385, -0.15); s.bezierCurveTo(0.52, -0.13, 0.6, -0.12, 0.74, -0.1); s.bezierCurveTo(0.88, -0.07, 0.88, 0.07, 0.74, 0.1); s.bezierCurveTo(0.6, 0.12, 0.52, 0.13, 0.385, 0.15); s.quadraticCurveTo(0.45, 0, 0.385, -0.15); // round like the bowl, so that it does not reach into the tea
   h.absellipse(0.58, 0, 0.085, 0.055, 0, 6.2832, true); s.holes.push(h);
   const grip = new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 4, curveSegments: 20 }).rotateX(Math.PI / 2).translate(0, 0.33, 0);
   return join(tint(cup, (x, y, z) => (Math.hypot(x, z) < 0.385 && y > 0.05 ? burl(x, y, z).multiplyScalar(0.72) : burl(x, y, z))), tint(grip, burl), tint(new THREE.TorusGeometry(0.07, 0.011, 8, 30).scale(1, 1.5, 1).rotateY(0.6).translate(0.79, 0.22, 0.02), '#5b3524'), tint(egg(0.022, 0.012, 0.022, 0.71, 0.36, 0, 12), '#f6ead0'));
@@ -307,7 +309,7 @@ export function makeOpening({ scene, camera, girl, cottage }: Parts) {
   const at = V(0, 0, 0), look = V(0, 0, 0), aim = new THREE.Quaternion(), place = V(0, 0, 0);
   scene.add(...sets);
   sets.forEach(s => { s.visible = false; s.traverse(o => { o.frustumCulled = false; }); }); // so that view.ts can make all of it ready on the first page
-  let mode: 'off' | 'title' | 'play' = 'off', t = 0, goal = 0, stage: Stage | null = null, said = -1, rang = 0, told = false, toys: THREE.Object3D[] = [], strings: THREE.Object3D | undefined;
+  let mode: 'off' | 'title' | 'play' = 'off', t = 0, goal = 0, stage: Stage | null = null, said = -1, rang = false, told = false, toys: THREE.Object3D[] = [], strings: THREE.Object3D | undefined;
   /** The keys and the notes belong to the run. In the story the strings appear when she plucks one. */
   const hide = (show: number) => {
     if (!strings) { strings = scene.children.find(c => c.children[0]?.renderOrder === 3.4); toys = scene.children.filter(c => c.renderOrder >= 3.8 && c.renderOrder <= 4); }
@@ -321,13 +323,14 @@ export function makeOpening({ scene, camera, girl, cottage }: Parts) {
   const stop = () => { mode = 'off'; hide(1); girl.kantele(0, 0); stage = null; };
   return {
     title() { stop(); mode = 'title'; },
-    play(s: Stage) { stop(); stage = s; mode = 'play'; t = goal = 0; said = -1; rang = 0; told = false; wood.reset(); },
+    play(s: Stage) { stop(); stage = s; mode = 'play'; t = goal = 0; said = -1; rang = false; told = false; wood.reset(); },
     /** On to the next line, or the next picture. The story runs faster until it is there, so nothing jumps. */
     next() { if (mode === 'play') goal = NEXT.find(n => n > Math.max(t, goal) + 0.3) ?? READY; },
     stop, now: () => t, jump(to: number) { t = goal = to; }, // jump: for looking at one picture
     /** Called in every picture, after everything else has been placed and just before it is drawn. */
     draw(seconds: number, dt: number) {
-      if (mode === 'play') t += dt * (t < goal ? 7 : 1);
+      const hurried = t < goal;
+      if (mode === 'play' && !(t === 0 && stage?.waits())) t += dt * (hurried ? 7 : 1);
       if (t >= END && mode === 'play') stop();
       const indoors = mode === 'play' && t >= INSIDE && t < OUT, outside = mode === 'play' && t >= OUT;
       home.group.visible = mode === 'title' || (mode === 'play' && t < INSIDE); room.group.visible = indoors; wood.group.visible = outside;
@@ -358,8 +361,8 @@ export function makeOpening({ scene, camera, girl, cottage }: Parts) {
       const n = WORDS.findIndex(([a, b]) => t >= a && t < b);
       if (n !== said) { said = n; stage.say(n < 0 ? '' : WORDS[n][2], n < 0 ? '' : WORDS[n][3]); }
       stage.veil(Math.max(step(INSIDE - 0.7, INSIDE, t) * (1 - step(INSIDE, INSIDE + 0.8, t)), step(OUT - 0.8, OUT, t) * (1 - step(OUT, OUT + 1, t))));
-      if (rang < 1 && t >= WAVE - 0.2) { rang = 1; stage.sound('glow'); }
-      if (rang < 2 && t >= PLUCK) { rang = 2; stage.sound('pluck'); }
+      if (t > 0) stage.clock(t, hurried);
+      if (!rang && t >= PLUCK) { rang = true; stage.pluck(); }
       if (!told && t >= READY) { told = true; stage.ready(); }
     },
   };

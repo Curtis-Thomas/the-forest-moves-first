@@ -23,7 +23,13 @@ export function chordAt(i: number): Chord {
 // The five strings of the player, from left to right. A real small kantele is tuned once, to D E F sharp G A.
 // Here the strings follow the harmony, so whatever is played together sounds well.
 const STRINGS = new Map<Chord, number[]>([[D, [66, 69, 74, 78, 81]], [A, [64, 69, 73, 76, 81]], [Bm, [66, 71, 74, 78, 83]], [G, [67, 71, 74, 79, 83]], [Em, [67, 71, 76, 79, 83]]]);
-export const stringNote = (bar: number, lane: number) => STRINGS.get(chordAt(bar))![lane] + key(bar);
+// Hard and Impossible have up to two more on each side, from the same chord: 0 and 1 below, 7 and 8 above.
+const NINE = new Map([...STRINGS].map(([chord, five]) => {
+  const fits = new Set(chord.notes.map(n => n % 12)), next = (from: number, step: number) => { do from += step; while (!fits.has(from % 12)); return from; };
+  const low = next(five[0], -1), high = next(five[4], 1);
+  return [chord, [next(low, -1), low, ...five, high, next(high, 1)]] as const;
+}));
+export const stringNote = (bar: number, lane: number) => NINE.get(chordAt(bar))![lane] + key(bar);
 
 // Eight bars each. 0 is a rest.
 const FOLK = [[69, 74, 76, 78], [76, 73, 69, 0], [71, 74, 78, 76], [74, 71, 0, 0], [78, 79, 81, 78], [76, 78, 76, 73], [74, 78, 74, 71], [71, 74, 74, 0]]; // a small tune from home. It comes back at the door
