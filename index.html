@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Forest Moves First</title>
 <link rel="icon" href="data:,">
+<link rel="preload" href="/fonts/almendra-bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/alegreya-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
@@ -24,6 +26,6 @@
 <div id="veil"></div>
 <div id="tale" hidden><button id="skip">Skip<kbd>Esc</kbd></button><p id="line" role="status"><b></b><span></span></p></div>
 <section id="card" class="title"><div class="enamel" id="page"><header><h1>The Forest <span>Moves First</span></h1><p>Supper needs mushrooms.<br>The forest has other plans.</p></header></div></section>
-<script type="module">requestAnimationFrame(() => setTimeout(() => import('/src/main.ts'), 20)); // the name is there at once, and then everything is built</script>
+<script type="module">requestAnimationFrame(() => setTimeout(async () => { await Promise.race([Promise.all(['700 1em Almendra', '500 1em "Alegreya Sans"', '800 1em "Alegreya Sans"', 'italic 500 1em "Alegreya Sans"'].map(f => document.fonts.load(f))).catch(() => {}), new Promise(r => setTimeout(r, 1500))]); import('/src/main.ts'); }, 20)); // the name is there at once, and then everything is built</script>
 </body>
 </html>

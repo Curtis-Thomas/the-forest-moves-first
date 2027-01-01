@@ -1,6 +1,6 @@
 import { EASY, HARD, IMPOSSIBLE, type Level } from './balance.ts';
 
-// What is remembered between runs: the best five, and the settings. Only on this device.
+// What is remembered between runs: the best five of every level, and the settings. Only on this device.
 export type Score = { mushrooms: number; share: number; streak: number; level: Level };
 export type Save = { best: Score[]; runs: number; soft: boolean; lag: number; level: Level; hard: boolean; music: number; sounds: number };
 /** Impossible opens when somebody has come home on Hard. */
@@ -26,8 +26,10 @@ export function readSave(text: string | null): Save {
   } catch { /* not readable: a fresh start */ }
   return s;
 }
-/** Puts a run on the list. Tells its place, 0 for the best, or -1 when five others were better. */
+/** Puts a run on the list of its level: a harder one gives fewer mushrooms at first, and must not look like a step back. Tells its place there, 0 for the best, or -1 when five others were better. */
 export function add(s: Save, score: Score) {
-  s.best = [...s.best, score].sort((a, b) => b.mushrooms - a.mushrooms).slice(0, 5);
-  return s.best.indexOf(score);
+  const same = [...s.best.filter(b => b.level === score.level), score].sort((a, b) => b.mushrooms - a.mushrooms).slice(0, 5);
+  s.best = [...s.best.filter(b => b.level !== score.level), ...same];
+  return same.indexOf(score);
 }
+export const bestOf = (s: Save, level: Level) => s.best.filter(b => b.level === level);

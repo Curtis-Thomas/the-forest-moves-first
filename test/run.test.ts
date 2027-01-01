@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { BURST, EASY, FADES, HARD, HIMMELI, IMPOSSIBLE, CLOUD, HOME_ROW, LAKE, LIFTS, PLACES, SKY, STARTS, MIDDLE, NORMAL, REACH, TAPIO, JUDGE, barSeconds, bpm, placeAt } from '../core/balance.ts';
 import { play } from '../core/bot.ts';
 import { makeChart, wellFormed } from '../core/chart.ts';
-import { advance, isFree, newRun, openness, pluck, share, stars, times, whole } from '../core/run.ts';
+import { advance, habit, isFree, newRun, openness, pluck, share, stars, times, whole } from '../core/run.ts';
 const sure = { late: 0, shaky: 0, overlook: 0 };
 
 test('the chart: every bar is written, strings are real, and nobody needs more than three fingers', () => {
@@ -141,4 +141,10 @@ test('an open gate is worth something, a shut one is not, and the last one stand
   const s = newRun(0, EASY), open = [];
   for (const n of s.notes.slice(0, 40)) { open.push(...gates(s, advance(s, n.t))); for (const l of n.lanes) pluck(s, l); }
   assert.ok(open.length > 3 && open.every(e => e.open === 1 && e.count! > 0));
+});
+test('a player with slow headphones is told so, and one who guesses is not', () => {
+  const play = (late: number) => { const r = newRun(0, EASY); for (const n of r.notes.slice(0, 60)) { const t = n.t + late / barSeconds(n.t); if (t < r.at) continue; advance(r, t); pluck(r, n.lanes[0]); } return habit(r); };
+  assert.ok(Math.abs(play(0.25)! - 0.25) < 0.02, String(play(0.25)));
+  assert.ok(Math.abs(play(0.03)! - 0.03) < 0.005, String(play(0.03)));
+  assert.equal(habit(newRun(0, EASY)), null);
 });

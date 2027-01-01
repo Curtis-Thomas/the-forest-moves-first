@@ -189,12 +189,18 @@ export function makeMixer(ctx: BaseAudioContext, bank: Bank, raw = false) {
     },
     /** The tea in the story: a slow, warm harp that opens upward. */
     glow(t = ctx.currentTime) { [0, 12].flatMap(up => [2, 3, 4, 5].map(l => stringNote(0, l) - 24 + up)).forEach((n, j) => play({ voice: 'harp', midi: n, at: 0, long: 0, v: 0.2 - j * 0.008 }, t + j * 0.17, 0)); },
-    stumble(t = ctx.currentTime) { start('bdrum', t, 0.4, 1.3, own[4]);  },
+    /** She comes through an open wall: one soft, broad harp chord in the harmony of this bar. Through a shut one: a dull knock in the earth. */
+    gate(row: number, won: boolean, t: number) {
+      if (won) [[2, -12], [4, -12], [3, 0], [4, 0], [5, 0]].forEach(([l, up], j) => play({ voice: 'harp', midi: stringNote(Math.max(0, Math.min(HOME_ROW - 1, row)), l) + up, at: 0, long: 0, v: 0.3 - j * 0.02 }, t + j * 0.022, 0));
+      else start('bdrum', t, 0.3, 1.3, own[4]);
+    },
     jacket(t = ctx.currentTime) { start('whoosh', t, 0.3, 0.8, own[4]); [74, 69, 66, 62].forEach((n, k) => play({ voice: 'harp', midi: n, at: 0, long: 0, v: 0.35 }, t + 0.1 + k * 0.1, 0, own[4])); },
   };
 }
 
 export async function makeSound() {
+  const phone = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+  if (phone) phone.type = 'playback'; // on an iPhone the music plays even when the ringer is off
   const ctx = new AudioContext({ latencyHint: 'interactive' }), bank = await loadBank(ctx);
   await stringBank(bank, ctx.sampleRate);
   const mix = makeMixer(ctx, bank);
@@ -219,6 +225,14 @@ export async function makeSound() {
   };
   return {
     ctx, mix,
+    /** The sound of a wall, on the next beat, so that it belongs to the music. */
+    gate(won: boolean) {
+      const t = ctx.currentTime - zero + 0.02;
+      let n = 0;
+      while (time(n + 1) <= t) n++;
+      const beat = (time(n + 1) - time(n)) / 4, k = Math.ceil((t - time(n)) / beat);
+      mix.gate(first + n + (k > 3 ? 1 : 0), won, zero + time(n) + k * beat);
+    },
     /** What the player asked for: everything comes so many seconds later. */
     late(seconds: number) { lag = seconds; },
     start(bar: number) { first = bar; starts = []; planned = 0; now = shownAt = ctx.currentTime; page = performance.now(); zero = now + 0.12; let into = 0; for (let i = -1; i < bar; i++) into += barSeconds(i); mix.orchestra(zero, into); delay = ctx.outputLatency || ctx.baseLatency || 0; },

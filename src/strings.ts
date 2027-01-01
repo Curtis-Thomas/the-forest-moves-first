@@ -37,7 +37,7 @@ export function makeStrings(hitZ: number) {
     c.width = c.height = 192;
     g.fillStyle = 'rgba(24,17,30,.78)'; g.beginPath(); g.arc(96, 96, 84, 0, 7); g.fill();
     g.lineWidth = 11; g.strokeStyle = css; g.beginPath(); g.arc(96, 96, 80, 0, 7); g.stroke();
-    g.fillStyle = css; g.font = `700 ${text.length > 1 ? 52 : 108}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 96, 101);
+    g.fillStyle = css; g.font = `800 ${text.length > 1 ? 58 : 118}px 'Alegreya Sans', system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 96, 101);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;

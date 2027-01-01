@@ -258,10 +258,11 @@ function way(k: number, row: number): Spot | null {
 export function makeSkyFoxes() {
   const group = new THREE.Group(), all = [0, 1, 2, 3].map(k => ({ k, fox: makeFox(), light: makeRibbon(320, 1.5, 6), was: null as Spot | null }));
   // Nothing of them is ever seen below the horizon: there every part of fox and light melts away.
-  const above = new Set<THREE.ShaderMaterial>();
-  for (const a of all) for (const o of [a.fox.group, a.light.mesh]) o.traverse(m => { if (m instanceof THREE.Mesh) above.add(m.material as THREE.ShaderMaterial); });
+  const above = new Set<THREE.ShaderMaterial>(), back = { value: new THREE.Matrix4() }; // back: from the picture to the world, worked out once and not for every point
+  for (const a of all) for (const o of [a.fox.group, a.light.mesh]) o.traverse(m => { if (m instanceof THREE.Mesh) { above.add(m.material as THREE.ShaderMaterial); m.onBeforeRender = (_r, _s, camera) => { back.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse); }; } });
   for (const m of above) {
-    m.vertexShader = 'varying vec2 vHigh;\n' + m.vertexShader.replace(/}\s*$/, ' vHigh = (inverse(projectionMatrix * viewMatrix) * gl_Position).yw; }');
+    m.uniforms.uBack = back;
+    m.vertexShader = 'uniform mat4 uBack; varying vec2 vHigh;\n' + m.vertexShader.replace(/}\s*$/, ' vHigh = (uBack * gl_Position).yw; }');
     m.fragmentShader = 'varying vec2 vHigh;\n' + m.fragmentShader.replace(/}\s*$/, ` float over = smoothstep(${HORIZON.toFixed(1)}, ${(HORIZON + 5).toFixed(1)}, vHigh.x / vHigh.y); if (over < 0.01) discard; gl_FragColor ${m.blending === THREE.AdditiveBlending ? '' : '.a'} *= over; }`);
   }
   for (const a of all) { a.light.mesh.renderOrder = -6.5; } // behind the sun and the moon, or they would burn out

@@ -3,9 +3,10 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { BURST, CLOUD, COMES, FADES, FLARES, FOX as FOX_PLACE, HEDGE, PHRASE, REACH, HEAVEN, HIMMELI, HOLD, IMPOSSIBLE, HOME, HOME_ROW, LAKE, LIFTS, MIDDLE, RISES, SKY, SPRUCE, STARTS, TAPIO, WAKES, blend, bpm, isGate, placeAt } from '../core/balance.ts';
+import { BURST, CLOUD, COMES, FADES, FLARES, FOX as FOX_PLACE, HEDGE, PHRASE, REACH, HEAVEN, HIMMELI, HOLD, IMPOSSIBLE, HOME, HOME_ROW, LAKE, LIFTS, MIDDLE, RISES, SKY, SPRUCE, STARTS, TAPIO, WAKES, WON, blend, bpm, isGate, placeAt } from '../core/balance.ts';
 import type { Note } from '../core/chart.ts';
 import { isFree, openness, played, times, type Pluck, type Run } from '../core/run.ts';
+import { ROUND, bakeNoise, roundNoise } from './noise.ts';
 import { BIRD, FLAME, GRASS, HEATHER, HIMMELI_SHAPE, MUSHROOMS, REEDS, TREES } from './shapes.ts';
 import { PLANK, POSTS, REEDBED } from './shore.ts';
 import { makeFox, makeRibbon, makeSkyFoxes } from './fox.ts';
@@ -32,13 +33,13 @@ function skin(self: number, rim: string, much: number, wild?: { value: number })
 }
 /** One soft cumulus: many round heads, lit from the upper left, rose and violet below, and with edges that melt away. */
 function cloudPicture() {
-  const W = 256, H = 160, d = new Uint8Array(W * H * 4), rnd = (n: number) => { const s = Math.sin(n * 91.7 + 3.1) * 43758.5; return s - Math.floor(s); };
+  const W = 512, H = 320, d = new Uint8Array(W * H * 4), rnd = (n: number) => { const s = Math.sin(n * 91.7 + 3.1) * 43758.5; return s - Math.floor(s); };
   const heads = Array.from({ length: 34 }, (_, k) => { const x = (rnd(k) - 0.5) * 1.5, top = 0.62 * (1 - (x / 0.86) ** 2); return { x, y: -0.36 + rnd(k + 40) * Math.max(0.05, top + 0.12), r: 0.13 + rnd(k + 80) * 0.15 }; });
   const light = new THREE.Color('#fffaf4'), rose = new THREE.Color('#f6b9cf'), violet = new THREE.Color('#a58fc9'), c = new THREE.Color();
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const x = (i / W - 0.5) * 2, y = (j / H - 0.5) * 1.25;
     let sum = 0, nx = 0, ny = 0;
-    for (const h of heads) { const dx = x - h.x, dy = y - h.y, w = Math.exp(-(dx * dx + dy * dy) / (h.r * h.r) * 1.5); sum += w; nx += dx / h.r * w; ny += dy / h.r * w; }
+    for (const h of heads) { const dx = x - h.x, dy = y - h.y; if (dx * dx + dy * dy > h.r * h.r * 4.6) continue; const w = Math.exp(-(dx * dx + dy * dy) / (h.r * h.r) * 1.5); sum += w; nx += dx / h.r * w; ny += dy / h.r * w; }
     const lit = 0.5 + 0.42 * (ny - nx * 0.45) / (sum + 0.25) + y * 0.55, dense = Math.max(0, Math.min(1, (sum - 0.16) * 1.15)), flat = Math.max(0, Math.min(1, (y + 0.6) * 4));
     c.copy(violet).lerp(rose, Math.max(0, Math.min(1, lit * 1.7))).lerp(light, Math.max(0, Math.min(1, lit * 1.5 - 0.45)));
     const edge = Math.max(0, Math.min(1, (1 - Math.abs(x)) * 6)) * Math.max(0, Math.min(1, (0.62 - Math.abs(y)) * 9));
@@ -49,6 +50,17 @@ function cloudPicture() {
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
   return t;
 }
+/** The cloud without its empty corners: what is clear glass all over does not have to be painted. In upright strips, each as high as the cloud is there. */
+function cloudShape(d: Uint8Array, W: number, H: number) {
+  const N = 16, ROOM = 0.05, p: number[] = [], uv: number[] = [], low: number[] = [], high: number[] = [];
+  for (let k = 0; k <= N; k++) { // the billows move the picture a little, so there is room around it
+    let a = H, b = -1;
+    for (let i = Math.max(0, Math.floor(((k - 1) / N - ROOM) * W)); i < Math.min(W, ((k + 1) / N + ROOM) * W); i++) for (let j = 0; j < H; j++) if (d[(j * W + i) * 4 + 3]) { a = Math.min(a, j); b = Math.max(b, j); }
+    low.push(b < 0 ? 0.5 : Math.max(0, a / H - ROOM)); high.push(b < 0 ? 0.5 : Math.min(1, (b + 1) / H + ROOM));
+  }
+  for (let k = 0; k < N; k++) for (const [n, v] of [[k, low[k]], [k + 1, low[k + 1]], [k + 1, high[k + 1]], [k, low[k]], [k + 1, high[k + 1]], [k, high[k]]]) { p.push(n / N - 0.5, (v - 0.5) * 0.62, 0); uv.push(n / N, v); }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)).setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+}
 const LONG = 8.6, WIDE = 1.65, AHEAD = 3.2, FAR = 13, CROSS = 0.75, HIT = -2.6, HER = 1.55, FAST = 2, // where a string is plucked, where she runs, and how much faster the notes come than the ground
   MID = MIDDLE, EDGE = 2.5 * WIDE;
 const TREE = [0, 1, 2, 3, 4, 5, 0, 0], CAP = [0, 1, 2, 3, 4, 5, 6, 0], PATH = [0, 0, 1, 2, 3, 4, 0, 0]; // which shape belongs to which place
@@ -57,7 +69,7 @@ const SPECTRUM = ['#ff5fa8', '#ffc24d', '#4fe3c1', '#5aa8ff', '#a66bff', '#8dff8
 const BENDS = import.meta.env.DEV && new URLSearchParams(location.search).has('bend'); // a try: behind a closed gate the road turns away, and what is played brings it back
 const ASLEEP = new THREE.Color(0.42, 0.45, 0.5), WARM = new THREE.Color('#ffe0a0'), COOL = new THREE.Color('#a8ffe4'), dozing = new THREE.Color(), PLAIN = new THREE.Color(1, 1, 1), DIM = new THREE.Color(0.6, 0.5, 0.48), SHUT = new THREE.Color(0.42, 0.4, 0.6), OPEN = new THREE.Color(1.45, 1.3, 1.05); // a gate is dark while it is closed and warm when it opens
 const color = (c: string) => new THREE.Color(c);
-const GRASSES = ['#b8a83c', '#6f8a48', '#8a7a9a', '#2c7a6a', '#2f6a8a', '#a8609a', '#f6d3e0', '#b8a83c'];
+const GRASSES = ['#b8a83c', '#6f8a48', '#8a7a9a', '#3f9a84', '#6fb0c4', '#a8609a', '#f6d3e0', '#b8a83c'];
 // One evening: golden hour, sunset, the last light on the lake, night, northern lights, the open sky, a cloud.
 // And at home it is the same golden evening as before. tall and up: where the camera is and how high it looks.
 const DAY = { top: '#6fa3d8', low: '#ffd39a', sun: '#ffdf9a', high: 0.17, stars: 0, aurora: 0, open: 0, sky: 1.9, light: 2.9, lamp: '#ffd9a0', glow: 0, tall: 7.4, up: 1.2, ground: ['#a8a04a', '#9c9443'] };
@@ -65,11 +77,11 @@ const LOOK = [
   DAY,
   { ...DAY, top: '#5d6fb8', low: '#ffb27c', sun: '#ffb26a', high: 0.13, sky: 1.8, light: 2.4, lamp: '#ffc288', glow: 0, ground: ['#6f7d4a', '#657344'] },
   { ...DAY, top: '#3a3f86', low: '#ff9468', sun: '#ff9a55', high: 0.075, stars: 0.15, sky: 1.7, light: 2, lamp: '#ffa878', glow: 0, up: 1.4, ground: ['#5a4f86', '#5a4f86'] },
-  { ...DAY, top: '#0a1a3c', low: '#2c6a80', sun: '#000000', high: -0.2, stars: 0.8, aurora: 0.1, sky: 1.5, light: 0.7, lamp: '#a8d8ff', glow: 0.24, ground: ['#123a3e', '#0f3338'] },
-  { ...DAY, top: '#060d26', low: '#16435e', sun: '#000000', high: -0.2, stars: 1, aurora: 1, sky: 1.5, light: 0.7, lamp: '#a8ffe0', glow: 0.24, up: 1.8, ground: ['#0d2440', '#0b1f38'] },
+  { ...DAY, top: '#0a1a3c', low: '#2c6a80', sun: '#000000', high: -0.2, stars: 0.8, aurora: 0.1, sky: 1.5, light: 0.7, lamp: '#a8d8ff', glow: 0.24, ground: ['#1a4f4e', '#164643'] },
+  { ...DAY, top: '#060d26', low: '#16435e', sun: '#000000', high: -0.2, stars: 1, aurora: 1, sky: 1.5, light: 0.7, lamp: '#a8ffe0', glow: 0.24, up: 1.8, ground: ['#1d4666', '#193e5c'] },
   { ...DAY, top: '#120a3a', low: '#5a2a78', sun: '#000000', high: -0.2, stars: 0.8, aurora: 0, open: 1, sky: 1.6, light: 0.8, lamp: '#ffc8f0', glow: 0.24, tall: 4.7, up: 3.1, ground: ['#1c0f3e', '#1c0f3e'] },
   { ...DAY, top: '#5b78c8', low: '#ffc4d2', sun: '#ffe6c0', high: 0.1, stars: 0.35, aurora: 0.12, sky: 1.5, light: 1.5, lamp: '#ffcdb8', glow: 0, tall: 6.8, up: 1.2, ground: ['#f3cbdc', '#f3cbdc'] },
-  DAY,
+  { ...DAY, top: '#7c8fd0', low: '#ffc07e', sun: '#ffcf80', lamp: '#ffc98c', high: 0.14, light: 3, ground: ['#a59c48', '#9c9443'] },
 ].map((l, p) => ({ ...l, top: color(l.top), low: color(l.low), sun: color(l.sun), lamp: color(l.lamp), floor: color(l.ground[0]), grass: color(GRASSES[p]) }));
 
 /** A note is a whole mushroom: a pale stem, and a round cap with light spots in the colour of its string. */
@@ -91,8 +103,9 @@ function noteShape(cap: boolean) {
 /** How much of the lake there is at a row, 0 to 1. */
 const watery = (row: number) => { const w = blend(row); return (w.from === LAKE ? 1 - w.t : 0) + (w.to === LAKE && w.from !== LAKE ? w.t : 0); };
 export function makeView(canvas: HTMLCanvasElement) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(56, 1, 0.1, 300), { dome, u: sky } = makeSky();
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance' });
+  bakeNoise(renderer);
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(56, 1, 0.1, 300), { dome, u: sky, paint: paintSky, ready: readySky } = makeSky();
   const fog = new THREE.Fog(LOOK[0].low.clone(), 26, 105);
   scene.fog = fog;
   scene.add(dome);
@@ -108,7 +121,7 @@ export function makeView(canvas: HTMLCanvasElement) {
   const lit = skin(0, '#ffd9a0', 0.35), glowing = skin(0.62, '#7fe8d8', 0.3), warm = skin(0.62, '#ffc8a0', 0.35), flowing = { value: 0 }, wild = skin(0.62, '#ffd0e8', 0.3, flowing), bright = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const floor = (w: number, d: number) => new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2);
   // One ground from here to the horizon. Its colours run from place to place, and where the lake is it becomes water.
-  const EDGES = 36, ground = new THREE.PlaneGeometry(260, 1, 1, EDGES - 1), lake = { uAt: { value: 0 }, uTime: { value: 0 }, uShock: { value: 99 } };
+  const EDGES = 36, ground = new THREE.PlaneGeometry(260, 1, 1, EDGES - 1), lake = { uAt: { value: 0 }, uTime: { value: 0 }, uShock: { value: 99 }, uLights: { value: 0 } };
   ground.rotateX(-Math.PI / 2);
   const tint = new THREE.BufferAttribute(new Float32Array(EDGES * 2 * 3), 3), kind = new THREE.BufferAttribute(new Float32Array(EDGES * 2 * 3), 3), road = new THREE.BufferAttribute(new Float32Array(EDGES * 2), 1);
   ground.setAttribute('color', tint);
@@ -116,23 +129,33 @@ export function makeView(canvas: HTMLCanvasElement) {
   ground.setAttribute('aKind', kind); // how much water, how much dark glass
   const earth = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false });
   earth.onBeforeCompile = s => {
-    Object.assign(s.uniforms, lake);
+    Object.assign(s.uniforms, lake, { uRound: ROUND });
     s.vertexShader = s.vertexShader.replace('void main() {', 'uniform float uAt; attribute vec3 aKind; attribute float aRoad; varying float vRoad; varying vec2 vSpot, vSeen; varying vec3 vKind;\nvoid main() {').replace('#include <project_vertex>', `#include <project_vertex>\n vSeen = position.xz; vKind = aKind; vRoad = aRoad; vSpot = vec2(position.x, position.z - uAt * ${LONG.toFixed(1)});`);
-    s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform float uTime, uShock; varying float vRoad; varying vec2 vSpot, vSeen; varying vec3 vKind;
-      float hash(vec2 p) { p = mod(p, 289.0); return fract(sin(dot(p, vec2(12.71, 31.17))) * 4375.85); }
-      float patchy(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
-      void main() {`).replace('#include <fog_fragment>', `
-      float close = exp(vSeen.y / 30.0), moss = patchy(vSpot * 0.45) * 0.6 + patchy(vSpot * 1.7) * 0.4 * close + 0.2 * (1.0 - close);
-      float still = max(max(vKind.x, vKind.y), vKind.z), bed = patchy(vSpot * 0.16 + 7.0), fern = smoothstep(0.52, 0.78, patchy(vSpot * vec2(0.8, 0.6) + 31.0)) * close;
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform float uTime, uShock, uLights; varying float vRoad; varying vec2 vSpot, vSeen; varying vec3 vKind;
+      ${roundNoise('patchy')}
+      void main() {
+      if (vKind.z >= 1.0) discard; // over the clouds there is no ground`).replace('#include <fog_fragment>', `
+      float close = exp(vSeen.y / 30.0), still = max(max(vKind.x, vKind.y), vKind.z);
+      if (still < 1.0) { // where it is all water, no moss is worked out
+      float moss = patchy(vSpot * 0.45) * 0.6 + patchy(vSpot * 1.7) * 0.4 * close + 0.2 * (1.0 - close);
+      float bed = patchy(vSpot * 0.16 + 7.0), fern = smoothstep(0.52, 0.78, patchy(vSpot * vec2(0.8, 0.6) + 31.0)) * close;
       gl_FragColor.rgb *= mix(vec3(0.78 + 0.44 * moss) * mix(vec3(1.16, 0.96, 0.8), vec3(0.76, 1.0, 0.86), smoothstep(0.3, 0.7, bed)) * (1.0 - 0.2 * fern), vec3(1.0), still);
       float side = abs(vSeen.x - vRoad) + (patchy(vSpot * 0.9 + 3.0) - 0.5) * 1.5, path = smoothstep(4.9, 2.7, side) * (1.0 - still); // the trodden path
       gl_FragColor.rgb = mix(gl_FragColor.rgb, dot(gl_FragColor.rgb, vec3(0.3, 0.6, 0.1)) * vec3(1.95, 1.13, 0.50) * (0.88 + 0.24 * moss), path * 0.62);
+      }
+      if (vKind.x > 0.0) {
       float wave = sin(vSpot.x * 1.9 + sin(vSpot.y * 1.1 + uTime * 0.6) * 1.7) * sin(vSpot.y * 5.2 - uTime * 0.9 + sin(vSpot.x * 0.7) * 1.2);
       float road = exp(-pow((vSeen.x - vSeen.y * 0.2) * 0.17, 2.0));
       vec3 wet = mix(gl_FragColor.rgb, vec3(1.0, 0.63, 0.45), clamp(-vSeen.y / 60.0, 0.0, 0.55)) + vec3(1.0, 0.68, 0.42) * smoothstep(0.3, 1.0, wave) * (0.05 + 0.3 * road);
       gl_FragColor.rgb = mix(gl_FragColor.rgb, wet, vKind.x);
+      }
+      if (uLights > 0.0 && still < 1.0) {
+      float veil = patchy(vec2(vSeen.x * 0.07 + uTime * 0.025, vSeen.y * 0.035 + 11.0)), frost = patchy(vSpot * 2.3 + 5.0) * close;
+      gl_FragColor.rgb += (vec3(0.02, 0.30, 0.19) * smoothstep(0.25, 0.85, veil) + vec3(0.10, 0.05, 0.26) * smoothstep(0.7, 0.2, veil) * 0.5) * (0.45 + 0.75 * frost) * uLights * (1.0 - still); } // the northern lights lie on the frost
+      if (vKind.y > 0.0 && uShock < 12.0) {
       float front = length(vSeen) - uShock * 34.0; // the explosion runs out over the ground
       gl_FragColor.rgb += (0.5 + 0.5 * cos(6.2832 * (front * 0.05 + vec3(0.0, 0.36, 0.64)))) * smoothstep(-26.0, -3.0, front) * smoothstep(5.0, -3.0, front) * exp(-uShock * 1.1) * 0.7 * vKind.y;
+      }
       gl_FragColor.a = (1.0 - 0.3 * vKind.y) * (1.0 - vKind.z);
       #include <fog_fragment>`);
   };
@@ -162,8 +185,19 @@ export function makeView(canvas: HTMLCanvasElement) {
   };
   const plain = (c: string, more = {}) => new THREE.MeshBasicMaterial({ color: c, ...more });
   const trees = TREES.map((g, i) => pool(g, i > 4 ? wild : i > 2 ? glowing : lit, 330)), caps = MUSHROOMS.map((g, i) => pool(g, i > 2 ? warm : lit, 70)), crystals = pool(HIMMELI_SHAPE, bright, 200), rush = pool(new THREE.CylinderGeometry(0.05, 0.05, 1, 5).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), 170);
-  const puffs = pool(new THREE.PlaneGeometry(1, 0.62), new THREE.MeshBasicMaterial({ map: cloudPicture(), color: '#eadfe8', transparent: true, depthWrite: false }), 260);
+  const cloud = cloudPicture(), puffs = pool(cloudShape(cloud.image.data as Uint8Array, cloud.image.width, cloud.image.height), new THREE.MeshBasicMaterial({ map: cloud, color: '#eadfe8', transparent: true, depthWrite: false }), 260);
   puffs.renderOrder = 3;
+  // Close by, a picture is not fine enough: small billows are worked into it where it is drawn.
+  puffs.material.onBeforeCompile = s => {
+    s.uniforms.uRound = ROUND;
+    s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec2 vPuff;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n vPuff = uv * vec2(1.0, 0.62) * 7.0 + float(gl_InstanceID) * 3.7;');
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec2 vPuff;
+      ${roundNoise('billow')}
+      void main() {`).replace('#include <map_fragment>', `vec2 curl = vec2(billow(vPuff), billow(vPuff + 19.0)) - 0.5, small = vec2(billow(vPuff * 2.7 + 5.0), billow(vPuff * 2.7 + 31.0)) - 0.5;
+      vec4 puff = texture2D(map, vMapUv + curl * 0.05 + small * 0.022);
+      puff.rgb *= 1.0 + (curl.y + small.y * 0.7) * 0.12;
+      diffuseColor *= puff;`);
+  };
   const planks = pool(PLANK, lit, 160), posts = pool(POSTS, lit, 40), beds = pool(REEDBED, lit, 40);
   const heather = pool(HEATHER, lit, 110), reeds = pool(REEDS, lit, 110), flames = pool(FLAME, bright, 24), birds = pool(BIRD, bright, 12);
   const lay = (n: number, order: number, [g, m]: readonly [THREE.BufferGeometry, THREE.Material]) => { const p = pool(g, m, n); p.renderOrder = order; return p; };
@@ -206,27 +240,44 @@ export function makeView(canvas: HTMLCanvasElement) {
   rain.frustumCulled = false;
   scene.add(rain);
 
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 2 }));
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 2, resolveDepthBuffer: false }));
   const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.1, 0.5, 0.6);
-  composer.addPass(new RenderPass(scene, camera));
+  const world = new RenderPass(scene, camera), last = new OutputPass(), draw = world.render.bind(world);
+  world.render = (...a) => { paintSky(renderer, camera); draw(...a); };
+  composer.addPass(world);
   composer.addPass(bloom);
-  composer.addPass(new OutputPass());
+  composer.addPass(last);
+  // The glow is added while the picture goes to the screen. As it comes, it would be painted over the whole smooth picture once more, which costs more than the glow itself.
+  const quad = (bloom as unknown as { _fsQuad: { material: THREE.Material; render(r: THREE.WebGLRenderer): void } })._fsQuad, stroke = quad.render.bind(quad), glows = { value: 0 };
+  quad.render = r => { if (quad.material !== bloom.blendMaterial) stroke(r); };
+  Object.assign(last.material.uniforms, { uGlow: { value: bloom.renderTargetsHorizontal[0].texture }, uGlows: glows });
+  last.material.fragmentShader = last.material.fragmentShader.replace('uniform sampler2D tDiffuse;', 'uniform sampler2D tDiffuse, uGlow; uniform float uGlows;').replace('gl_FragColor = texture2D( tDiffuse, vUv );', 'gl_FragColor = texture2D( tDiffuse, vUv ); if (uGlows > 0.5) gl_FragColor.rgb += texture2D( uGlow, vUv ).rgb;');
   const blur = bloom.setSize.bind(bloom);
   bloom.setSize = (w: number, h: number) => blur(w / 3.6, h / 3.6); // the glow is soft anyway
-  let fine = 1, held = false, slowFrames = 0, frames = 0;
+  let fine = 1, held = false, slowFrames = 0, frames = 0, steps = 0, before = false, late = 0, usual = 0, eased = false;
   /** Too many slow frames: draw a little less sharp. Never back and forth. */
   function watch(dt: number) {
-    if (held || document.hidden || dt > 0.09) return;
+    if (held || document.hidden || dt > 0.09 || ++steps < 150) return; // the first steps of a run are never quite even, and say nothing about the computer
     frames++;
-    if (dt > 0.0205) slowFrames++;
+    if (dt > 0.0205) { slowFrames++; late++; }
     if (frames < 90) return;
-    if (slowFrames > (fine > 0.9 ? 7 : fine > 0.8 ? 11 : 30) && fine > 0.52) { // the first step comes early, the last only where it is really needed
-      fine *= 0.84; resize(); }
+    // One hitch is no reason to draw less sharp for the rest of the run: it has to be slow twice in a row, or very slow.
+    const slow = slowFrames > (fine > 0.9 ? 2 : fine > 0.82 ? 4 : fine > 0.7 ? 11 : 30);
+    if (fine > 0.52 && (slowFrames > 30 || (slow && before))) { fine *= slowFrames > 30 ? 0.84 : 0.95; resize(); before = false; } // in small steps, which nobody sees
+    else before = slow;
     frames = slowFrames = 0;
   }
+  /** The open sky is the most work of all. A computer that was already near its limit is not left to stumble there: it draws a little
+   *  less sharp from the black bar on, where nobody sees the change, and on the cloud nearly all of it comes back. */
+  function ahead(at: number) {
+    if (held) return;
+    if (at < SKY) { if (usual > fine) { fine = usual; resize(); } usual = 0; eased = false; return; } // the next run
+    if (at < BURST && !usual) { usual = fine; if (late > steps * 0.003 && fine > 0.84) { fine = 0.84; resize(); } }
+    if (at > STARTS[CLOUD] + 2 && !eased && usual > fine) { eased = true; fine = Math.max(fine, usual * 0.92); frames = slowFrames = 0; before = false; resize(); }
+  }
   function resize() {
-    // At most about 1.5 million pixels, and fewer when the computer needs it.
-    const sharp = Math.min(1.5, devicePixelRatio, Math.sqrt(1.5e6 / (innerWidth * innerHeight))) * fine;
+    // At most about 1.8 million pixels, and fewer when the computer needs it.
+    const sharp = Math.min(1.5, devicePixelRatio, Math.sqrt(1.8e6 / (innerWidth * innerHeight))) * fine;
     renderer.setPixelRatio(sharp);
     renderer.setSize(innerWidth, innerHeight, false);
     composer.setPixelRatio(sharp);
@@ -242,7 +293,7 @@ export function makeView(canvas: HTMLCanvasElement) {
    *  stands still. The picture fades in when its own part is done, and the story waits until all of it is. */
   let drawn = false;
   async function prepare() {
-    const small = new THREE.WebGLRenderTarget(64, 64, { type: THREE.HalfFloatType, samples: 2 });
+    const small = new THREE.WebGLRenderTarget(64, 64, { type: THREE.HalfFloatType, samples: 2, resolveDepthBuffer: false });
     renderer.setRenderTarget(small);
     const done = renderer.compileAsync(scene, camera);
     renderer.setRenderTarget(null);
@@ -257,6 +308,7 @@ export function makeView(canvas: HTMLCanvasElement) {
       renderer.setRenderTarget(small);
       renderer.render(scene, camera);
       renderer.setRenderTarget(null);
+      if (part === dome) readySky(renderer, scene, camera, small);
       for (const o of hidden) o.visible = false;
       for (const [o, v] of all) o.visible = v;
     }
@@ -302,7 +354,7 @@ export function makeView(canvas: HTMLCanvasElement) {
       comets.push({ x: s * (EDGE + 0.6), y: 1, z: HIT, tx: s * (10 + Math.random() * 26), ty: 14 + Math.random() * 16, tz: -48, t: 0, hue: far++ + bar });
     },
     draw(run: Run, seconds: number, dt: number, moving: boolean, soft: boolean) {
-      if (moving) watch(dt);
+      if (moving) { watch(dt); ahead(run.at); }
       if (run.at < run.start) { gates.clear(); apart.clear(); }
       for (const p of pools) p.used = 0;
       strings.use(run.level); gap = WIDTHS[run.level];
@@ -388,7 +440,7 @@ export function makeView(canvas: HTMLCanvasElement) {
         const z = HIT - (n.t - run.at) * LONG * FAST, late = n.t < run.at, came = Math.min(1, (run.at + AHEAD - n.t) * 1.6);
         if ((n.bar >= SKY && run.at < BURST - 0.4) || n.done || (n.closed && !late)) continue;
         // When the forest moves, it takes some of the mushrooms along: far away they stand on the string beside, and glide over long before they are due.
-        const far1 = Math.max(0, Math.min(1, (n.t - run.at - 1.75) / 0.8)), side = run.level < IMPOSSIBLE && n.place <= FOX_PLACE && n.lanes.length === 1 && n.bar % PHRASE > 1 && far1 > 0 ? (spread(n.bar * 3.1) > 0.5 ? 1 : -1) : 0, reach = REACH[run.level], drift = side && Math.abs(n.lanes[0] - MID + side) <= reach ? side * far1 * far1 * (3 - 2 * far1) : 0;
+        const far1 = Math.max(0, Math.min(1, (n.t - run.at - 1.75) / 0.8)), side = run.level < IMPOSSIBLE && (n.place <= FOX_PLACE || n.place === CLOUD) && n.lanes.length === 1 && n.bar % PHRASE > 1 && far1 > 0 ? (spread(n.bar * 3.1) > 0.5 ? 1 : -1) : 0, reach = REACH[run.level], drift = side && Math.abs(n.lanes[0] - MID + side) <= reach ? side * far1 * far1 * (3 - 2 * far1) : 0;
         const size = strings.size() * came * (late ? Math.max(0, 1 - (z - HIT) / 3) : 1);
         if (size < 0.03) continue;
         if (n.lanes.length > 1 && !late) { const a = n.lanes[0], b = n.lanes.at(-1)!; dummy.position.set(((a + b) / 2 - MID) * gap, high(z), z); dummy.rotation.set(0, 0, 0); dummy.scale.set((b - a) * gap - 1, 1, came); dummy.updateMatrix(); if (ties.used < 40) ties.setMatrixAt(ties.used++, dummy.matrix); }
@@ -419,13 +471,13 @@ export function makeView(canvas: HTMLCanvasElement) {
         const here0 = placeAt(g), at = watery(g + HEDGE) > 0.25 ? LAKE : here0, z = HIT - (g + HEDGE - run.at) * LONG;
         if (!isGate(g) || g >= HOME_ROW || z > 7) continue; // the last one stands before the house
         const up = Math.max(0, Math.min(1, (run.at - (g - COMES)) / 2.4)), slid = up * up * (3 - 2 * up), grown = Math.min(1, up * 2.5), goal = openness(run, g - PHRASE + 1, g), open = ease(gates.get(g) ?? 0, goal, dt, 5), opened = Math.max(0, (open - 0.2) / 0.8) ** 1.4, past = Math.max(0, Math.min(1, (HIT - 3 - z) / 5)), ajar = 1 - past * past * (3 - 2 * past), wideOpen = Math.max(opened, 1 - slid, ajar); // even a closed gate lets her through, before it can hide the keys
-        if (goal > 0.95 && (gates.get(g) ?? 0) < 0.8 && open >= 0.8 && z < 0) for (let k = 0; k < 22; k++) { const s = k % 2 ? 1 : -1; burst.push({ x: s * (1 + Math.random() * EDGE), y: 0.5 + Math.random() * 4, z: z + 0.6, vx: s * (0.5 + Math.random() * 2), vy: 1 + Math.random() * 2.4, vz: 3, t: -0.25 * Math.random() }); } // it was opened well
+        if (goal >= WON && (gates.get(g) ?? 0) < WON * 0.9 && open >= WON * 0.9 && z < 0) for (let k = 0; k < 34; k++) { const s = k % 2 ? 1 : -1; burst.push({ x: s * (1 + Math.random() * EDGE), y: 0.5 + Math.random() * 4, z: z + 0.6, vx: s * (0.5 + Math.random() * 2), vy: 1 + Math.random() * 2.4, vz: 3, t: -0.25 * Math.random() }); } // it is won
         gates.set(g, open);
         if (at === LAKE) { const c = 1 - wideOpen; apart.set(g, c * c * (3 - 2 * c)); continue; }
         const birch = at === 0 || at === HOME, thick = birch ? 10 : 6; // birches are slim, so more of them stand together
         for (let k = 0; k < thick; k++) {
           if (k === 0) bends.set(g, (Math.floor(g / PHRASE) % 2 ? 1 : -1) * 15 * slid * (1 - opened) * past);
-          const s = k % 2 ? 1 : -1, n = Math.floor(k / 2), shut = 0.85 + n * (thick > 6 ? 5 / (thick / 2) : 1.65), x = turn(g) + s * (shut + (EDGE + 1.7 + n * (thick > 6 ? 0.9 : 1.3) - shut) * wideOpen), v = (1.6 + spread(g * 5 + k) * 0.2) * grown, tall = v * (1.65 - n * 0.16);
+          const s = k % 2 ? 1 : -1, n = Math.floor(k / 2), shut = 0.85 + n * (thick > 6 ? 5 / (thick / 2) : 1.65), x = turn(g) + s * (shut + (EDGE + 1.7 + n * (thick > 6 ? 0.9 : 1.3) - shut) * wideOpen), v = (1.6 + spread(g * 5 + k) * 0.2) * grown, tall = v * (2.1 - n * 0.2); // taller than the trees beside the path, so that it reads as a wall
           const kin = trees[TREE[at]];
           if (v > 0.06) { kin.setColorAt(kin.used, (at === TAPIO ? hueNow.copy(awake(g)) : hueNow.copy(PLAIN)).multiply(mixed.copy(birch ? DIM : SHUT).lerp(OPEN, opened))); put(kin, x, 0, z - n * 0.25, v, tall, k + g); put(shadows, x, 0.02, z - n * 0.25, v * 0.9); }
         }
@@ -530,7 +582,11 @@ export function makeView(canvas: HTMLCanvasElement) {
       if (planks.instanceColor) planks.instanceColor.needsUpdate = true;
       if (tufts.instanceColor) tufts.instanceColor.needsUpdate = true;
       if (place !== CLOUD) put(shadows, player.position.x - 0.25, 0.022, herZ, 0.55 - lift * 0.15);
-      for (const p of pools) { p.count = p.used; p.instanceMatrix.needsUpdate = true; }
+      // Only what is used goes to the graphics chip. Most pools are empty in most places, and some have room for a thousand.
+      for (const p of pools) {
+        p.count = p.used; p.visible = p.used > 0;
+        for (const a of [p.instanceMatrix, p.instanceColor]) if (a) { a.clearUpdateRanges(); if (p.used) { a.addUpdateRange(0, p.used * a.itemSize); if (a === p.instanceMatrix) a.needsUpdate = true; } }
+      }
 
       herZ = ease(herZ, place === HIMMELI ? 2.4 + lift * 0.45 : place === CLOUD ? 2.7 : HER, dt, run.at >= SKY && run.at < BURST ? 40 : 1.2); // always below the keys, wherever the camera looks
       const before = her;
@@ -569,18 +625,19 @@ export function makeView(canvas: HTMLCanvasElement) {
       sky.uBurst.value = burstAge;
       flowing.value += dt * power;
       lake.uShock.value = burstAge < 5 ? burstAge : 99;
-      sky.uFlare.value = flare;
+      sky.uFlare.value = soft ? 99 : flare;
       tallness = ease(tallness, both(l => l.tall), dt, 0.5 * quick);
       gaze = ease(gaze, place === HIMMELI && run.at >= BURST ? (run.at < HOLD ? 4.5 : run.at < LIFTS ? 3.4 : run.at < RISES ? 4.7 : run.at < HEAVEN ? 4.2 : run.at < FADES ? 5.2 : 3) : both(l => l.up), dt, (place === HIMMELI ? 1 : 0.5) * quick);
       sky.uTime.value = lake.uTime.value = seconds;
       sky.uBeat.value = boom;
+      lake.uLights.value = sky.uAurora.value * (1 - sky.uOpen.value);
       lake.uAt.value = run.at;
       fog.color.copy(sky.uLow.value).multiplyScalar(0.92);
       hemi.intensity = ease(hemi.intensity, both(l => l.sky), dt, 0.8);
       sun.intensity = ease(sun.intensity, both(l => l.light) * dim, dt, 0.8);
       sun.color.lerp(mixed.copy(A.lamp).lerp(B.lamp, flow.t), slow);
       bloom.strength = ease(bloom.strength, both(l => l.glow) * (soft ? 0.4 : 1), dt, 0.8);
-      bloom.enabled = bloom.strength > 0.01; // by day nobody sees it, and it costs a third of the picture
+      bloom.enabled = bloom.strength > 0.01; glows.value = bloom.enabled ? 1 : 0; // by day nobody sees it, and it costs a third of the picture
       const falling = Math.floor(DROPS * wet);
       for (let d = 0; d < falling; d++) {
         const [a, b, c] = seeds[d], dy = 9 - ((seconds * 11 + c * 9) % 9), dz = 4 - b * 16;
@@ -594,7 +651,7 @@ export function makeView(canvas: HTMLCanvasElement) {
       shake = Math.max(0, shake - dt * 3);
       wide = ease(wide, fast, dt, 1.2);
       kick = Math.max(0, kick - dt * 0.9);
-      camera.fov = (tall ? 70 : 54) + wide * 7 + kick * kick * 16; // the explosion throws the view open
+      camera.fov = (tall ? 70 : 54) + wide * 7 + (soft ? 0 : kick * kick * 16); // the explosion throws the view open
       camera.updateProjectionMatrix();
       camera.position.set(0, tallness + (tall ? 1.6 : 0), tall ? 11 : 9.4);
       camera.lookAt(0, gaze, -13);

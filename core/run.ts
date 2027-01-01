@@ -14,7 +14,7 @@ export type Run = {
   jacket: boolean; freeUntil: number;
   gate: number; // the next bar that has not been looked at for a gate
   basket: number; streak: number; longest: number; missed: number; strays: number;
-  marks: Record<Mark | 'miss', number>; off: number; // how every string was played, and all the seconds too late added up
+  marks: Record<Mark | 'miss', number>; off: number; near: number[]; // how every string was played, and all the seconds too late added up. near: how late those were that were too far from a note to count
   hits: number[]; totals: number[]; over: boolean;
   astray: number; // misses in a row, whatever the streak does
   trust: number; // 1: the forest lets her pass. 0: it closes
@@ -24,7 +24,7 @@ export const newRun = (place = 0, level: Level = HARD): Run => {
   for (const n of notes) totals[n.place]++;
   return {
     level, notes, start, at: start - 1, first: notes.findIndex(n => n.t >= start), next: place, lane: MIDDLE, opened: Array.from({ length: HOME_ROW }, () => Array<boolean>(LANES).fill(false)),
-    jacket: false, freeUntil: -1, gate: start, basket: 0, streak: 0, longest: 0, missed: 0, strays: 0, marks: { perfect: 0, good: 0, bad: 0, miss: 0 }, off: 0, hits: PLACES.map(() => 0), totals, over: false, astray: 0, trust: 1,
+    jacket: false, freeUntil: -1, gate: start, basket: 0, streak: 0, longest: 0, missed: 0, strays: 0, marks: { perfect: 0, good: 0, bad: 0, miss: 0 }, off: 0, near: [], hits: PLACES.map(() => 0), totals, over: false, astray: 0, trust: 1,
   };
 };
 export const times = (run: Run) => 1 + STREAKS.filter(s => run.streak >= s).length;
@@ -33,6 +33,14 @@ export const isFree = (run: Run, at: number) => at <= run.freeUntil;
 /** How far from its moment a note may be played, in bars. */
 const reach = (run: Run, t: number, mark: Mark = 'bad') => JUDGE[run.level][mark] / barSeconds(t);
 export const played = (run: Run) => run.marks.perfect + run.marks.good + run.marks.bad;
+/** How many seconds this player is late on average, below 0 is early, or null when nobody can tell yet. Somebody with slow headphones
+ *  hits almost nothing, and that is who needs it most: then the plucks beside the notes tell it, if they agree with each other. */
+export function habit(run: Run): number | null {
+  const n = played(run);
+  if (n >= 20 && n >= run.marks.miss) return run.off / n;
+  const near = [...run.near].sort((a, b) => a - b), q = (f: number) => near[Math.floor(near.length * f)];
+  return near.length >= 10 && q(0.75) - q(0.25) < 0.13 ? q(0.5) : null;
+}
 export const share = (run: Run, place: number) => Math.min(1, run.hits[place] / run.totals[place] + 1e-9);
 /** How far the gate at the end of these bars is open, 0 to 1: the share of its notes that were played. */
 export function openness(run: Run, from: number, to: number) {
@@ -78,7 +86,12 @@ export function pluck(run: Run, lane: number): Pluck | null {
     if (j < 0 || (best && Math.abs(run.at - best.t) <= Math.abs(run.at - n.t))) continue;
     best = n; k = j;
   }
-  if (!best) trust(run, 'stray');
+  if (!best) {
+    trust(run, 'stray');
+    let close = 0.4;
+    for (let i = Math.max(0, run.first - 4); i < run.notes.length && run.notes[i].t < run.at + 1; i++) { const n = run.notes[i], off = (run.at - n.t) * barSeconds(n.t); if (!n.done && n.lanes.includes(lane) && Math.abs(off) < Math.abs(close)) close = off; }
+    if (close !== 0.4) run.near.push(close);
+  }
   if (!best) return { timing: 'stray', lane, count: 0, whole: false, off: 0, lost: ++run.strays >= STRAYS && run.level >= HARD ? end(run) : 0 };
   const off = (run.at - best.t) * barSeconds(best.t), limits = JUDGE[run.level], timing = Math.abs(off) <= limits.perfect ? 'perfect' : Math.abs(off) <= limits.good ? 'good' : 'bad', count = hit(run, best, k, timing), to = free ? lane : best.lanes[k];
   run.off += off;

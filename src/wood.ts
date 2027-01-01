@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { BIRCH, LAKE, SPRUCE, STARTS, TAPIO, WAKES, blend } from '../core/balance.ts';
+import { TRUNK, trunkNoise } from './noise.ts';
+import { BIRCH, HOME, LAKE, SPRUCE, STARTS, TAPIO, WAKES, blend } from '../core/balance.ts';
 import type { Now, Scene } from './scene.ts';
 import { oldSpruce } from './shapes.ts';
 
@@ -251,16 +252,18 @@ const EMBER = TINT('#ff8a48'), GOLD = TINT('#ffe2b0'), WHITE = TINT('#ffffff'), 
 function makeGiants() {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   m.onBeforeCompile = s => {
+    s.uniforms.uTrunk = TRUNK;
     s.vertexShader = s.vertexShader.replace('void main() {', 'attribute vec3 aKind; varying vec3 vKind; varying vec3 vOwn; varying float vHigh;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n vKind = aKind; vOwn = position; vHigh = (instanceMatrix * vec4(position, 1.0)).y;');
     s.fragmentShader = s.fragmentShader.replace('void main() {', `varying vec3 vKind; varying vec3 vOwn; varying float vHigh;
-      float hash(vec2 p) { return fract(sin(dot(p, vec2(12.71, 31.17))) * 4375.85); }
-      float grain(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+      ${trunkNoise('grain')}
       void main() {`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float turn = atan(vOwn.z, vOwn.x), fine = smoothstep(60.0, 22.0, vViewPosition.z), bark = step(0.5, vKind.x);
         // Bark in long plates. On the boughs many thin twigs hang down to the hem, and between them the hem is open, like a comb
-        float plates = grain(vec2(abs(turn) * 7.0, vOwn.y * 42.0)) * 0.6 + grain(vec2(abs(turn) * 17.0, vOwn.y * 120.0)) * 0.4, line = turn * 34.0;
-        float twigs = grain(vec2(line, vOwn.y * 45.0)) * 0.65 + grain(vec2(line * 2.6, vOwn.y * 160.0)) * 0.35, twig = smoothstep(0.25, 0.7, twigs);
+        // Only the one that is seen here is worked out
+        float plates = 0.0, twigs = 0.0, twig = 0.0;
+        if (bark > 0.5) plates = grain(vec2(abs(turn) * 7.0, vOwn.y * 42.0)) * 0.6 + grain(vec2(abs(turn) * 17.0, vOwn.y * 120.0)) * 0.4;
+        else { float line = turn * 34.0; twigs = grain(vec2(line, vOwn.y * 45.0)) * 0.65 + grain(vec2(line * 2.6, vOwn.y * 160.0)) * 0.35; twig = smoothstep(0.25, 0.7, twigs); }
         if (bark < 0.5 && vKind.z > 0.5 + 0.85 * twigs + 0.5 * (1.0 - fine)) discard;
         diffuseColor.rgb *= mix(1.0, mix((0.6 + 0.65 * twig) * (0.38 + 0.75 * vKind.y), 0.35 + 1.25 * smoothstep(0.25, 0.7, plates), bark), 0.35 + 0.65 * fine);
         if (!gl_FrontFacing) diffuseColor.rgb *= 0.62;`)
@@ -407,7 +410,7 @@ export function makeWood(): Scene {
     group,
     played() { gust = Math.min(1.25, gust + 0.6); },
     draw(now) {
-      const w = blend(now.at), is = (p: number) => (w.from === p ? 1 - w.t : 0) + (w.to === p ? w.t : 0), a = is(BIRCH), b = is(SPRUCE), c = is(TAPIO);
+      const w = blend(now.at), is = (p: number) => (w.from === p ? 1 - w.t : 0) + (w.to === p ? w.t : 0), a = is(BIRCH) + is(HOME), b = is(SPRUCE), c = is(TAPIO);
       group.visible = a + b + c > 0.01;
       if (!group.visible) return;
       all = [];

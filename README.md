@@ -78,6 +78,8 @@ Claude, an AI, writes the code and helps with the design and the words. Curtis d
 | Cranes | [Grus grus on Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Grus_grus.ogg) | CC0 |
 | Rain | [Rain (loopable) by Ylmir](https://opengameart.org/content/rain-loopable) | CC0 |
 | Pop, chime, whoosh | [Free Game Sound Effects Sampler by Wood Between Studio](https://woodbetweenstudio.itch.io/free-sampler) | Royalty free, files not to be shared |
+| Lettering of the name and the big words | [Almendra by Ana Sanfelippo](https://fonts.google.com/specimen/Almendra) | SIL Open Font License 1.1 |
+| All other text | [Alegreya Sans by Juan Pablo del Peral, Huerta Tipografica](https://github.com/huertatipografica/Alegreya-Sans) | SIL Open Font License 1.1 |
 
 Every outside asset is listed here before it goes in.
 

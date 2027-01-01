@@ -305,9 +305,10 @@ function hedge() {
 }
 
 export function makeOpening({ scene, camera, girl, cottage }: Parts) {
-  const home = yard(), room = kitchen(), wood = hedge(), sets = [home.group, room.group, wood.group], dome = scene.children.find(c => c.renderOrder === -10)!;
+  const home = yard(), room = kitchen(), wood = hedge(), sets = [home.group, room.group, wood.group], dome = scene.getObjectByName('sky')!;
   const at = V(0, 0, 0), look = V(0, 0, 0), aim = new THREE.Quaternion(), place = V(0, 0, 0);
   scene.add(...sets);
+  for (const o of [room.group, dome, ...scene.children.filter(c => (c as THREE.Light).isLight)]) o.traverse(x => x.layers.enable(1)); // what the kitchen needs. Behind its walls nothing else has to be drawn
   sets.forEach(s => { s.visible = false; s.traverse(o => { o.frustumCulled = false; }); }); // so that view.ts can make all of it ready on the first page
   let mode: 'off' | 'title' | 'play' = 'off', t = 0, goal = 0, stage: Stage | null = null, said = -1, rang = false, told = false, toys: THREE.Object3D[] = [], strings: THREE.Object3D | undefined;
   /** The keys and the notes belong to the run. In the story the strings appear when she plucks one. */
@@ -320,7 +321,7 @@ export function makeOpening({ scene, camera, girl, cottage }: Parts) {
   };
   const shot = (a: number[], b: number[], v: number, base: THREE.Vector3) => { at.set(a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v, a[2] + (b[2] - a[2]) * v).add(base); look.set(a[3] + (b[3] - a[3]) * v, a[4] + (b[4] - a[4]) * v, a[5] + (b[5] - a[5]) * v).add(base); return a[6] + (b[6] - a[6]) * v; };
   const film = (fov: number) => { camera.position.copy(at); camera.lookAt(look); camera.fov = fov; camera.updateProjectionMatrix(); dome.position.copy(at); };
-  const stop = () => { mode = 'off'; hide(1); girl.kantele(0, 0); stage = null; };
+  const stop = () => { mode = 'off'; camera.layers.set(0); hide(1); girl.kantele(0, 0); stage = null; };
   return {
     title() { stop(); mode = 'title'; },
     play(s: Stage) { stop(); stage = s; mode = 'play'; t = goal = 0; said = -1; rang = false; told = false; wood.reset(); },
@@ -334,6 +335,7 @@ export function makeOpening({ scene, camera, girl, cottage }: Parts) {
       if (t >= END && mode === 'play') stop();
       const indoors = mode === 'play' && t >= INSIDE && t < OUT, outside = mode === 'play' && t >= OUT;
       home.group.visible = mode === 'title' || (mode === 'play' && t < INSIDE); room.group.visible = indoors; wood.group.visible = outside;
+      camera.layers.set(indoors ? 1 : 0);
       if (mode === 'off') return;
       const tall = camera.aspect < 1;
       if (home.group.visible) {

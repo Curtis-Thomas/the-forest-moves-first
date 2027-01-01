@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 
+const SMALL = 0.55; // how much smaller the open sky is painted
 /** One big sky: a glow at the horizon, the low sun, fells, stars and the northern lights.
  *  At the climax the northern lights themselves bloom. uOpen: how much of that is there. uPower: 0.35 a held breath, 1 full, 1.4 the peak.
  *  uBurst: seconds since the explosion that uncovers it. uFlare: seconds since the last great cymbal. */
@@ -10,7 +11,7 @@ export function makeSky() {
   };
   const dome = new THREE.Mesh(new THREE.SphereGeometry(140, 48, 32), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: u,
-    vertexShader: 'varying vec3 vWay; void main() { vWay = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    vertexShader: 'varying vec3 vWay; void main() { vWay = position; gl_Position = (projectionMatrix * modelViewMatrix * vec4(position, 1.0)).xyww; }', // behind everything
     fragmentShader: `
       varying vec3 vWay; uniform vec3 uTop, uLow, uSun; uniform float uSunHigh, uStars, uAurora, uOpen, uTime, uBeat, uFlare, uBurst, uPower, uFlow;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -95,12 +96,44 @@ export function makeSky() {
   }));
   // How far the lights have streamed. It is added up here, so a change of power changes the speed and never makes them jump.
   let last = 0;
-  dome.onBeforeRender = () => {
+  const flow = () => {
     const dt = Math.min(0.1, Math.max(0, u.uTime.value - last));
     last = u.uTime.value;
     u.uFlow.value += dt * (0.25 + 0.85 * u.uPower.value ** 1.5);
   };
+  dome.onBeforeRender = flow;
   dome.frustumCulled = false;
-  dome.renderOrder = -10;
-  return { dome, u };
+  dome.name = 'sky';
+  dome.renderOrder = 50; // after everything solid, so that only what is seen of it is worked out
+  // The open sky of the climax is the most work of all, and soft. It is painted smaller first, and then spread over the picture.
+  const small = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }), sharp = dome.material, alone = new THREE.Scene(), copy = new THREE.Mesh(dome.geometry, sharp), size = new THREE.Vector2();
+  copy.frustumCulled = false; copy.onBeforeRender = flow; alone.add(copy);
+  const spread = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { uSky: { value: small.texture }, uSize: { value: size } },
+    vertexShader: sharp.vertexShader, fragmentShader: 'uniform sampler2D uSky; uniform vec2 uSize; void main() { gl_FragColor = texture2D(uSky, gl_FragCoord.xy / uSize); }',
+  });
+  /** Before every picture. */
+  function paint(renderer: THREE.WebGLRenderer, camera: THREE.Camera) {
+    const open = u.uOpen.value > 0.3 && dome.visible; // also while it fades: then the sun and the clouds stand before the fells
+    dome.material = open ? spread : sharp;
+    if (!open) return;
+    renderer.getDrawingBufferSize(size);
+    const w = Math.ceil(size.x * SMALL), h = Math.ceil(size.y * SMALL);
+    if (small.width !== w || small.height !== h) small.setSize(w, h);
+    copy.position.copy(dome.position);
+    renderer.setRenderTarget(small);
+    renderer.render(alone, camera);
+  }
+  /** So that nothing has to be built when the sky opens. */
+  const ready = (renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, target: THREE.WebGLRenderTarget) => {
+    for (const [m, s, t] of [[sharp, alone, small], [spread, scene, target]] as const) {
+      const was = dome.material;
+      dome.material = m;
+      renderer.setRenderTarget(t);
+      renderer.render(s, camera);
+      dome.material = was;
+    }
+    renderer.setRenderTarget(null);
+  };
+  return { dome, u, paint, ready };
 }

@@ -1,7 +1,7 @@
 import './quick.ts';
 import { EASY, HARD, CLOUD, HIMMELI, HOME_ROW, MIDDLE, PLACES, REACH, STARS, STREAKS, placeAt, type Level } from '../core/balance.ts';
-import { add, isOpen, readSave } from '../core/save.ts';
-import { advance, newRun, played, pluck, share, stars, times, whole, type Run } from '../core/run.ts';
+import { add, bestOf, isOpen, readSave } from '../core/save.ts';
+import { advance, habit, newRun, pluck, share, stars, times, whole, type Run } from '../core/run.ts';
 import { bake, makeSound, record } from './sound.ts';
 import { makeTale } from './tale.ts';
 import { makeView } from './view.ts';
@@ -44,12 +44,13 @@ function hold(big: string, small: string) { // stays until the next words
   $('say').style.opacity = '1';
 }
 const quiet = () => { $('say').style.opacity = ''; $('say').getAnimations().forEach(a => a.cancel()); };
-function float(text: string, timing = false) {
+function float(text: string, timing = false, look = '') {
   const b = document.createElement('b');
-  if (timing) b.className = 'timing';
+  b.className = look;
+  if (timing) { b.className = 'timing'; b.style.marginTop = `${$('float').querySelectorAll('.timing').length * 26}px`; } // one under the other
   b.textContent = text;
   $('float').append(b);
-  b.animate([{ transform: 'translate(-50%, 0) scale(.6)', opacity: 0 }, { transform: 'translate(-50%, -30px) scale(1.15)', opacity: 1, offset: 0.2 }, { transform: `translate(-50%, ${timing ? -45 : -120}px) scale(1)`, opacity: 0 }], { duration: 800, easing: 'ease-out' }).onfinish = () => b.remove();
+  b.animate([{ transform: 'translate(-50%, 0) scale(.6)', opacity: 0 }, { transform: 'translate(-50%, -30px) scale(1.15)', opacity: 1, offset: 0.2 }, { transform: `translate(-50%, ${timing ? -45 : -120}px) scale(1)`, opacity: 0 }], { duration: look ? 1300 : 800, easing: 'ease-out' }).onfinish = () => b.remove();
 }
 
 /** How close it was, in the same place every time, with the streak under it. */
@@ -76,7 +77,7 @@ const CHOOSE = () => `<fieldset class="levels">${LEVELS.map(([name, what], k) =>
 const shown3 = () => { CODES.forEach((_, k) => document.querySelectorAll<HTMLElement>(`kbd.k${k}`).forEach(e => { e.hidden = !mine(save.level).includes(k); })); const w = document.getElementById('what'); if (w) w.textContent = `${LEVELS[save.level][0]}: ${LEVELS[save.level][1]}.${open(3) ? '' : ' Impossible opens when you come home on Hard.'}`; };
 function settings() {
   for (const k of ['music', 'sounds'] as const) $<HTMLInputElement>(k).oninput = e => { save[k] = Number((e.target as HTMLInputElement).value); sound?.mix.volume(save.music, save.sounds); keep(); };
-  document.querySelectorAll<HTMLInputElement>('input[name=level]').forEach(b => { b.onchange = () => { save.level = Number(b.value) as Level; keep(); shown3(); }; });
+  document.querySelectorAll<HTMLInputElement>('input[name=level]').forEach(b => { b.onchange = () => { save.level = Number(b.value) as Level; keep(); shown3(); const r = document.getElementById('best'); if (r) r.outerHTML = best(); }; });
   shown3();
   $<HTMLInputElement>('soft').onchange = e => { save.soft = (e.target as HTMLInputElement).checked; keep(); };
   $('go').onclick = () => { if (!skipping) void out(); };
@@ -84,9 +85,9 @@ function settings() {
 const SETTINGS = () => `<label>Music <input type="range" id="music" min="0" max="1" step="0.05" value="${save.music}"></label>
   <label>Sounds <input type="range" id="sounds" min="0" max="1" step="0.05" value="${save.sounds}"></label>
   <label><input type="checkbox" id="soft" ${save.soft ? 'checked' : ''}> Softer light</label>`;
-const list = (now = -1) => save.best.length ? `<h2>Best baskets</h2><ol class="best">${save.best.map((b, i) => `<li ${i === now ? 'class="now"' : ''}><b>${b.mushrooms}</b><span class="stars">${shown(b.share)}</span><span>${percent(b.share)}</span><span>streak ${b.streak}</span><span>${LEVELS[b.level][0]}</span></li>`).join('')}</ol>` : '';
+const list = (now = -1, mine = bestOf(save, run.level)) => mine.length ? `<h2>Best baskets on ${LEVELS[run.level][0]}</h2><ol class="best">${mine.map((b, i) => `<li ${i === now ? 'class="now"' : ''}><b>${b.mushrooms}</b><span class="stars">${shown(b.share)}</span><span>${percent(b.share)}</span><span>streak ${b.streak}</span></li>`).join('')}</ol>` : '';
 /** The first page says it in one line. */
-const best = () => save.best.length ? `<p class="record">Best basket: <b>${save.best[0].mushrooms}</b> mushrooms on ${LEVELS[save.best[0].level][0]} <span class="stars">${shown(save.best[0].share)}</span></p>` : '';
+const best = () => { const [b] = bestOf(save, save.level); return `<p class="record" id="best">${b ? `Best basket on ${LEVELS[b.level][0]}: <b>${b.mushrooms}</b> mushrooms <span class="stars">${shown(b.share)}</span>` : ''}</p>`; };
 function kitchen() {
   to('kitchen');
   tale.stop(0.3);
@@ -170,7 +171,7 @@ function ready() {
   run = fresh();
   to('ready');
   hud();
-  hold(touchy ? 'Tap to run' : 'Press any key to run', touchy ? 'Tap a string when its mushroom is in the ring' : `${mine(run.level).map(k => NAMES[k]).join('  ')} · Play a string when its mushroom is in the ring`);
+  hold(touchy ? 'Tap to run' : 'Press any key to run', touchy ? 'Tap a string when its mushroom is in the ring' : `Play a string when its mushroom is in the ring\n${mine(run.level).map(k => NAMES[k]).join('\u2003')}`);
 }
 let waiting = false;
 async function set() {
@@ -191,7 +192,8 @@ function pause() {
   if (state !== 'running') return;
   to('paused');
   void sound!.ctx.suspend();
-  page('<h1>A short rest</h1><p>The forest waits for you.</p><div class="row"><button id="on" data-first>Run on</button><button id="stop">Back to the house</button></div>');
+  page(`<h1>A short rest</h1><p>The forest waits for you.</p>${Math.abs(habit(run) ?? 0) < 0.04 ? '' : `<p>${late()}</p>`}<div class="row"><button id="on" data-first>Run on</button><button id="stop">Back to the house</button></div>`);
+  fix();
   $('on').onclick = async () => { // three beats to find the strings again
     $('card').hidden = true;
     const here = run;
@@ -227,8 +229,11 @@ function closed() {
   quiet();
   sound!.mix.close();
 }
+/** Lost in the open sky: while it is dark the morning comes back, so that no northern lights stand behind the house. */
+let morning: Run | null = null;
 function lostWay(dt: number) {
   arrived += dt;
+  if (arrived > 2.72 && placeAt(run.at) === HIMMELI) morning ??= newRun(0, run.level);
   if (arrived < 3.2) return;
   to('kitchen');
   save.runs++;
@@ -256,8 +261,9 @@ function closeIn(dt: number) {
 }
 /** How every string was played. */
 const FIX = '<button id="fix">Correct this</button>';
-const fix = () => { const b = document.getElementById('fix'); if (b) b.onclick = () => { save.lag = Math.max(-0.3, Math.min(0.3, save.lag + run.off / played(run))); keep(); sound?.late(save.lag); b.replaceWith('Done, the next run waits for you.'); }; };
-const marks = () => { const ms = Math.round(run.off / Math.max(1, played(run)) * 1000); return `<div class="marks">${(['perfect', 'good', 'bad', 'miss'] as const).map(m => `<div class="${m}"><b>${run.marks[m]}</b>${MARKS[m]}</div>`).join('')}</div><p class="facts">Longest streak: <b>${run.longest}</b>. ${played(run) < 20 ? '' : Math.abs(ms) < 15 ? 'You are right on the beat.' : `On average you play <b>${Math.abs(ms)} ms ${ms < 0 ? 'early' : 'late'}</b>. ${FIX}`}</p>`; };
+const fix = () => { const b = document.getElementById('fix'); if (b) b.onclick = () => { save.lag = Math.max(-0.3, Math.min(0.3, save.lag + (habit(run) ?? 0))); keep(); sound?.late(save.lag); Object.assign(run, { off: 0, near: [] }); b.replaceWith('Done, the mushrooms wait for you now.'); }; };
+const late = () => { const ms = Math.round((habit(run) ?? 0) * 1000); return Math.abs(ms) < 15 ? 'You are right on the beat.' : `On average you play <b>${Math.abs(ms)} ms ${ms < 0 ? 'early' : 'late'}</b>. ${FIX}`; };
+const marks = () => `<div class="marks">${(['perfect', 'good', 'bad', 'miss'] as const).map(m => `<div class="${m}"><b>${run.marks[m]}</b>${MARKS[m]}</div>`).join('')}</div><p class="facts">Longest streak: <b>${run.longest}</b>. ${habit(run) === null ? '' : late()}</p>`;
 const WARM = ['The basket is light, but supper is warm.', 'Enough for a small pot of soup.', 'A good basket. Aino takes out the big pan.', 'The forest liked your song.', 'The whole forest came to listen.'];
 function result() {
   to('kitchen');
@@ -274,13 +280,17 @@ function result() {
   fix();
 }
 
+/** Every picture asks for this, but the panels are only touched when something has changed, or the browser would paint them again sixty times a second. */
+let panels = '';
 function hud() {
-  $('caps').textContent = String(Math.round(run.basket)); $('caps').nextElementSibling!.textContent = Math.round(run.basket) === 1 ? 'mushroom' : 'mushrooms';
+  const part = whole(run), count = Math.round(run.basket), place = placeAt(run.at), now = [count, times(run), part.toFixed(4), place, run.missed > 0].join();
+  if (now === panels) return;
+  panels = now;
+  $('caps').textContent = String(count); $('caps').nextElementSibling!.textContent = count === 1 ? 'mushroom' : 'mushrooms';
   $('times').textContent = times(run) > 1 ? `x${times(run)}` : '';
-  const part = whole(run);
-  $('hud').classList.toggle('away', placeAt(run.at) === CLOUD || placeAt(run.at) === HIMMELI);
+  $('hud').classList.toggle('away', place === CLOUD || place === HIMMELI);
   $('times').classList.toggle('shaky', run.missed > 0); // one more miss and it is gone
-  $('fill').style.width = `${part * 100}%`;
+  $('fill').style.transform = `scaleX(${part})`;
   $('marks').querySelectorAll('i').forEach((s, k) => s.classList.toggle('lit', part >= STARS[k]));
 }
 const bump = (id: string) => $(id).animate([{ transform: 'scale(1.18)' }, { transform: 'none' }], { duration: 160 });
@@ -293,7 +303,7 @@ function catchUp() {
   for (const e of advance(run, sound!.at())) {
     if (e.kind === 'missed') for (const l of e.note!.lanes) view.missed(l);
     if (e.kind === 'missed') { lost(e.lost ?? 0); if (run.missed > 1) view.stumble(); }
-    if (e.kind === 'gate') { if (e.count) { float(`+${e.count}`, true); bump('caps'); } else view.stumble(); } // what stood behind the trees, or branches in her face
+    if (e.kind === 'gate') { sound!.gate(!!e.count); if (e.count) { float(`+${e.count}`, false, 'won'); bump('caps'); } else view.stumble(); } // what stood behind the trees, or branches in her face
     if (e.kind === 'jacket') { sound!.mix.jacket(); say('Jacket inside out!', 'The forest lets go. Now every string is right', 3000); }
     if (e.kind === 'place') {
       const p = placeAt(e.row), here = run;
@@ -345,6 +355,7 @@ $('view').addEventListener('pointerdown', e => { if (state === 'ready') void set
 addEventListener('pointerup', () => { if (state === 'ready') void sound?.ctx.resume(); }); // on some phones only a lifted finger may start the sound
 
 let last = performance.now();
+let dimmed = 0;
 function frame(t: number) {
   if ((state === 'kitchen' || state === 'story' || state === 'paused') && t - last < (top === self && !document.hasFocus() ? 250 : 30)) return void requestAnimationFrame(frame); // behind a page half the pictures are enough, and in a forgotten window only a few
   const dt = Math.min(0.1, Math.max(0, (t - last) / 1000));
@@ -360,8 +371,10 @@ function frame(t: number) {
   if (state === 'arriving') arrive(dt);
   if (state === 'closing') lostWay(dt);
   closeIn(dt);
-  const dark = view.draw(run, t / 1000, dt, state === 'running' || (state === 'arriving' && arrived < 2.2), save.soft);
-  $('dark').style.opacity = String(state === 'running' || state === 'paused' ? dark : state === 'closing' ? Math.max(0, Math.min(1, (arrived - 1.5) / 1.2)) : 0);
+  if (state !== 'closing' && state !== 'kitchen') morning = null;
+  const dark = view.draw(morning ?? run, t / 1000, dt, state === 'running' || (state === 'arriving' && arrived < 2.2), save.soft);
+  dimmed = save.soft ? dimmed + (dark * 0.75 - dimmed) * Math.min(1, dt * 3) : dark; // with softer light it never gets black, and the light comes up gently
+  $('dark').style.opacity = String(state === 'running' || state === 'paused' ? dimmed : state === 'closing' ? Math.max(0, Math.min(1, (arrived - 1.5) / 1.2)) : 0);
   requestAnimationFrame(frame);
 }
 kitchen();
